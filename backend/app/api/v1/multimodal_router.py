@@ -181,9 +181,11 @@ def delete_multimodal_features(
     if score_row is not None:
         score_metadata = dict(score_row.model_metadata or {})
         score_metadata.pop("multimodal_research", None)
+        score_metadata["modalities_present"] = [item for item in score_metadata.get("modalities_present", []) if item not in {"acoustic", "facial_visual"}]
         score_row.model_metadata = score_metadata
     metadata = dict(check_in.extra_metadata or {})
     metadata.pop("multimodal_capture", None)
+    metadata.pop("multimodal_token_jti", None)
     check_in.extra_metadata = metadata
     db.commit()
     return {"deleted": True, "message": "Stored experimental audio/video measurements were deleted. Raw recordings are not retained by this workflow."}
