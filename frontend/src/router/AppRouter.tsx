@@ -4,6 +4,7 @@ import { AppShell } from '../components/layout/AppShell';
 import { ProtectedRoute } from '../components/common/ProtectedRoute';
 import { LanguageProvider } from '../contexts/LanguageContext';
 import { useAuth } from '../contexts/AuthContext';
+import { PublicHomePage, PrivacyPolicyPage, TermsPage, ContactPage } from '../pages/PublicSite';
 
 const DashboardPage=lazy(()=>import('../pages/DashboardPage').then(m=>({default:m.DashboardPage})));
 const BiomarkersPage=lazy(()=>import('../pages/BiomarkersPage').then(m=>({default:m.BiomarkersPage})));
@@ -47,14 +48,18 @@ const WelcomeRoute: React.FC = () => {
 };
 
 const router=createBrowserRouter([
+  {path:'/',element:<PublicHomePage/>},
+  {path:'/privacy',element:<PrivacyPolicyPage/>},
+  {path:'/terms',element:<TermsPage/>},
+  {path:'/contact',element:<ContactPage/>},
   {path:'/login',element:lazyElement(LoginPage)},
   {path:'/register',element:lazyElement(RegisterPage)},
   {path:'/forgot-password',element:lazyElement(ForgotPasswordPage)},
   {path:'/reset-password',element:lazyElement(ForgotPasswordPage)},
   {element:<ProtectedRoute/>,children:[
+    {path:'/continue',element:<FirstVisitRedirect/>},
     {path:'/welcome',element:<WelcomeRoute/>},
     {path:'/',element:<AppShell/>,children:[
-      {index:true,element:<FirstVisitRedirect/>},
       {path:'dashboard',element:<ProtectedRoute allowedRoles={['patient']}>{lazyElement(DashboardPage)}</ProtectedRoute>},
       {path:'biomarkers',element:<ProtectedRoute allowedRoles={['patient']}>{lazyElement(BiomarkersPage)}</ProtectedRoute>},
       {path:'trends',element:<ProtectedRoute allowedRoles={['patient']}>{lazyElement(TrendsPage)}</ProtectedRoute>},
