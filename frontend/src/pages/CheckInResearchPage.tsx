@@ -120,7 +120,7 @@ export const CheckInResearchPage: React.FC = () => {
         modalities_present: [...new Set([...response.modalities_present, 'acoustic', 'facial_visual'])],
         missing_modalities: response.missing_modalities.filter(item => item !== 'acoustic' && item !== 'facial_visual'),
         limitations: [...response.limitations, ...multimodal.limitations],
-        explanation: response.explanation + ' Approved audio and video measurements are stored as separate experimental observations and compared only with compatible measurements from your own earlier recordings.'
+        explanation: response.explanation + ' Approved audio and video measurements are stored as separate experimental observations and compared only with compatible measurements from your own earlier recordings. Experimental pattern labels: audio — ' + (multimodal.pattern_classification?.audio || 'baseline building') + '; video — ' + (multimodal.pattern_classification?.video || 'baseline building') + '. These labels are not medical conclusions.'
       });
       setPendingResponse(null);
     } catch (e: any) {
