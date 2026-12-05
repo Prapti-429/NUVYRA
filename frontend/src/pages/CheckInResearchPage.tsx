@@ -264,7 +264,8 @@ export const CheckInResearchPage: React.FC = () => {
               features: current.features.filter(feature => !['acoustic', 'facial_visual'].includes(feature.category)),
               modalities_present: current.modalities_present.filter(item => !['acoustic', 'facial_visual'].includes(item)),
               missing_modalities: [...new Set([...current.missing_modalities, 'acoustic', 'facial_visual'])],
-              limitations: [...current.limitations, 'You deleted the experimental audio/video measurements from this check-in.']
+              limitations: [...current.limitations, 'You deleted the experimental audio/video measurements from this check-in.'],
+              multimodal_quality: undefined
             } : current);
           } catch { setError('NUVYRA could not delete these measurements right now. Please try again.'); }
           finally { setDeletingMedia(false); }
