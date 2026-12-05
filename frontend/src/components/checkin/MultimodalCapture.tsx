@@ -155,6 +155,12 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady }) => {
       {(['audio', 'video'] as const).map(key => <div key={key} className="rounded-xl border border-slate-700 p-3">
         <p className="text-sm font-semibold text-white capitalize">{key} quality: {quality[key]?.quality_score ?? 0}%</p>
         <p className="mt-1 text-xs text-slate-400">Required: 80%. {quality[key]?.quality_passed ? 'Passed.' : 'Please improve the recording and retry.'}</p>
+        <div className="mt-2 space-y-1">
+          {Object.entries(quality[key]?.quality_checks || {}).map(([metric, rawScore]) => {
+            const score = Number(rawScore);
+            return <div key={metric} className="flex items-center justify-between gap-3 text-[10px] text-slate-400"><span className="capitalize">{metric.replace(/_/g, ' ')}</span><span className={score < 80 ? 'text-amber-200' : 'text-emerald-300'}>{score.toFixed(0)}%</span></div>;
+          })}
+        </div>
         {quality[key]?.reasons?.map((reason: string) => <p key={reason} className="mt-1 text-xs text-amber-200">• {reason}</p>)}
       </div>)}
     </div>}
