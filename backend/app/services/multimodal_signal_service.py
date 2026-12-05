@@ -1,4 +1,4 @@
-"""In-memory multimodal signal extraction. Raw recordings are never written to disk."""
+"""Ephemeral multimodal extraction. Video decoder staging files are deleted immediately after processing."""
 from __future__ import annotations
 
 from io import BytesIO
@@ -7,7 +7,6 @@ from typing import Any
 
 import numpy as np
 from scipy.io import wavfile
-from scipy.signal import find_peaks
 
 
 QUALITY_THRESHOLD = 80.0
@@ -50,7 +49,7 @@ def analyze_audio(data: bytes) -> dict[str, Any]:
         if len(segment) < 512:
             continue
         segment = segment - np.mean(segment)
-        corr = np.correlate(segment, segment, mode="full")[len(segment)-1:]
+        corr = np.fft.irfft(np.abs(np.fft.rfft(segment, n=2 * len(segment))) ** 2)[:len(segment)]
         lo, hi = max(1, int(rate / 400)), min(len(corr)-1, int(rate / 60))
         if hi <= lo:
             continue
@@ -109,7 +108,6 @@ def analyze_video(data: bytes) -> dict[str, Any]:
         import mediapipe as mp
     except Exception:
         return {"quality_score": 0.0, "quality_checks": {}, "reasons": ["The server's face-landmark model is unavailable. Video analysis is paused; please contact support rather than retrying repeatedly."], "features": {}, "quality_passed": False}
-    temp = BytesIO(data)
     # OpenCV VideoCapture requires a path on some builds; decode from memory through
     # a temporary file that is removed immediately after processing.
     import tempfile, os
@@ -165,7 +163,7 @@ def analyze_video(data: bytes) -> dict[str, Any]:
                 regional_texture.append([float(np.mean(mag[:third,:])), float(np.mean(mag[third:2*third,:])), float(np.mean(mag[2*third:,:]))])
         cap.release()
         face_mesh.close()
-        face_fraction = len(face_ratios) / max(1, math.ceil(sampled / max(1, int(max(fps,1)/5))))
+        face_fraction = len(face_ratios) / max(1, math.ceil(sampled / max(1, int(max(fps,1)/12))))
         face_size = float(np.median(face_ratios)) if face_ratios else 0
         center_error = float(np.mean([math.dist(c, (0.5,0.48)) for c in centers])) if centers else 1
         mean_brightness = float(np.mean(brightness)) if brightness else 0
