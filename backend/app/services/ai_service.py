@@ -257,6 +257,8 @@ class AIService:
                 },
             )
         history = [row for row in self._history(user_id) if (row[1].model_metadata or {}).get('model_version') == MODEL_VERSION]
+        if any((row[0].extra_metadata or {}).get("multimodal_token_jti") == multimodal_claims.get("jti") for row in history):
+            raise HTTPException(status_code=409, detail="This recording approval has already been used. Please repeat the recording quality check.")
         context = self._context(user_id)
         score, algorithm, confidence, deviations = self._model_score(current, [r[2] for r in history])
         previous = history[0][1].overall_score if history else None
@@ -269,13 +271,13 @@ class AIService:
         limitations = self._limitations(len(history), missing, quality)
         limitations.append("The numerical personal-pattern index uses five self-reported 1–5 ratings only: fatigue, energy, sleep quality, stress and concentration.")
         limitations.append("Overall feeling and physical-comfort choices are kept as context and are not converted into numeric index inputs.")
-        limitations.append("Voice and camera measurements are not collected in the standard check-in and are not used in the index.")
+        limitations.append("Voice and camera measurements are collected only with explicit consent and are not used in the numerical self-report index.")
         if context.document_count:
             limitations.append("Uploaded documents and user-confirmed laboratory entries are available as background context for the report. They are not inputs to the numerical personal-pattern index, and they do not establish a diagnosis.")
         now = datetime.now(timezone.utc)
         description = 'broadly consistent' if score >= 80 else 'moderately different' if score >= 60 else 'substantially different'
         explanation = f"The five self-reported answers in this check-in are {description} from the personal baseline. NUVYRA compares these answers with earlier check-ins and looks for changes that appear repeatedly over time. Persistence: {persistence}. This is an experimental personal comparison, not a diagnosis or a measure of medical accuracy."
-        check_in = DailyCheckIn(user_id=user_id, check_in_date=date.today(), status="completed", completed_at=now, extra_metadata={"source":"self_report_daily_check_in","model_version":MODEL_VERSION,"quality":quality,"missing_modalities":missing,"persistence":persistence,"multimodal_token_jti":multimodal_claims.get("jti")})
+        check_in = DailyCheckIn(user_id=user_id, check_in_date=date.today(), status="completed", completed_at=now, extra_metadata={"source":"consented_multimodal_daily_check_in","model_version":MODEL_VERSION,"quality":quality,"missing_modalities":missing,"persistence":persistence,"multimodal_token_jti":multimodal_claims.get("jti")})
         self.db.add(check_in)
         self.db.flush()
         feature_reads = []
@@ -290,6 +292,13 @@ class AIService:
         )
         feature_reads.extend(multimodal_reads)
         modalities = sorted(set(modalities + ["acoustic", "facial_visual"]))
+        explanation += (
+            " Separate experimental signal-pattern labels: audio "
+            + multimodal_metadata["pattern_classification"].get("audio", "baseline building")
+            + "; video "
+            + multimodal_metadata["pattern_classification"].get("video", "baseline building")
+            + ". These labels do not alter the self-report index and are not medical conclusions."
+        )
         limitations.append("Voice and facial measurements are experimental research features stored separately; they do not contribute to the numerical self-report personal-pattern index.")
         limitations.append("Speech rate, jitter, shimmer and harmonic-to-noise ratio are unavailable in this extractor and are not imputed.")
         limitations.append("Facial texture descriptors are 2D image statistics; they do not measure crease depth or infer disease, deficiency, age or emotional state.")
