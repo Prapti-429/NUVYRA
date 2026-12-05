@@ -36,7 +36,7 @@ def analyze_session(
         claims = jwt.decode(token, settings.JWT_SECRET_KEY, algorithms=[settings.JWT_ALGORITHM])
     except jwt.InvalidTokenError:
         raise HTTPException(status_code=422, detail="The recording quality approval has expired or is invalid. Please repeat both recording quality checks.")
-    if claims.get("sub") != str(current_user.id) or claims.get("purpose") != "nuvyra_multimodal_checkin" or claims.get("consent_recorded") is not True:
+    if not claims.get("jti") or claims.get("sub") != str(current_user.id) or claims.get("purpose") != "nuvyra_multimodal_checkin" or claims.get("consent_recorded") is not True:
         raise HTTPException(status_code=403, detail="The recording approval does not belong to this account or consent was not recorded.")
     if min(float(claims.get("audio_quality_score", 0)), float(claims.get("video_quality_score", 0))) < 80:
         raise HTTPException(status_code=422, detail="Both recordings must independently meet the 80% capture-quality threshold.")
