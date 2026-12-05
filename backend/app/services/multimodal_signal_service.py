@@ -71,7 +71,7 @@ def analyze_audio(data: bytes) -> dict[str, Any]:
     pitch_cv = float(np.std(pitches) / max(np.mean(pitches), 1e-8)) if len(pitches) >= 5 else None
     duration_score = 100 if 8 <= duration <= 45 else max(0, 100 - abs(duration - (8 if duration < 8 else 45)) * 10)
     checks = {
-        "snr_estimate": (25, max(0, min(100, (snr - 3) * 5))),
+        "snr_estimate": (25, max(0, min(100, (snr + 5) * 5))),
         "clipping_distortion": (20, max(0, 100 - clip_fraction * 10000)),
         "speech_content": (20, min(100, speech_activity / 0.35 * 100)),
         "volume_consistency": (15, max(0, 100 - (float(np.std(rms_frames)) / max(rms, 1e-6)) * 45)),
@@ -126,8 +126,8 @@ def analyze_video(data: bytes) -> dict[str, Any]:
         face_ratios, centers, brightness, sharpness, textures, symmetry, eye_ratios, orientations, regional_texture = [], [], [], [], [], [], [], [], []
         sampled = 0
         processed = 0
-        sample_every = max(1, int(max(fps, 1) / 5))
-        while cap.isOpened() and processed < 60:
+        sample_every = max(1, int(max(fps, 1) / 12))
+        while cap.isOpened() and processed < 150:
             ok, frame = cap.read()
             if not ok: break
             sampled += 1
