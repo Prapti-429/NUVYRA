@@ -23,7 +23,7 @@ def test_silence_does_not_pass_audio_quality_gate():
 def test_audio_extractor_returns_measured_pitch_and_marks_unavailable_features():
     rate = 24000
     time = np.arange(rate * 12) / rate
-    voice_like_signal = 3200 * np.sin(2 * np.pi * 220 * time)
+    voice_like_signal = 3200 * np.sin(2 * np.pi * 220 * time)\n    voice_like_signal[(time % 2) > 1.5] = 0
     result = analyze_audio(_wav(voice_like_signal))
     features = result["features"]
     assert features["audio_pitch_median_hz"] is not None
