@@ -71,6 +71,25 @@ export interface AIHistoryPoint { check_in_id: string; score: number; trend: str
 export interface AIHistoryResponse { items: AIHistoryPoint[]; baseline_observations: number; model_name: string; model_version: string; }
 
 export const aiService = {
+  async validateMultimodal(audio: File, video: File): Promise<any> {
+    const body = new FormData();
+    body.append('audio', audio);
+    body.append('video', video);
+    body.append('consent', 'true');
+    const response = await apiClient.post('/ai/multimodal/quality-check', body);
+    return response.data;
+  },
+  async attachMultimodal(checkInId: string, audio: File, video: File): Promise<any> {
+    const body = new FormData();
+    body.append('audio', audio);
+    body.append('video', video);
+    body.append('consent', 'true');
+    const response = await apiClient.post('/ai/multimodal/' + checkInId, body);
+    return response.data;
+  },
+  async deleteMultimodal(checkInId: string): Promise<void> {
+    await apiClient.delete('/ai/multimodal/' + checkInId);
+  },
   async analyze(payload: AIAnalysisRequest): Promise<AIAnalysisResponse> {
     const response = await apiClient.post<AIAnalysisResponse>('/ai/analyze', payload); return response.data;
   },
