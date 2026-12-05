@@ -1,8 +1,8 @@
 import React, { useRef, useState } from 'react';
-import { aiService } from '../services/aiService';
+import { aiService } from '../../services/aiService';
 
 type MediaFiles = { audio: File; video: File };
-type Props = { onReady: (files: MediaFiles) => void };
+type Props = { onReady: (files: MediaFiles | null) => void };
 
 async function toWav(blob: Blob): Promise<Blob> {
   const context = new AudioContext();
@@ -47,7 +47,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady }) => {
 
   const start = async (kind: 'audio' | 'video') => {
     try {
-      setError(''); setQuality(null); onReady(null as any);
+      setError(''); setQuality(null); onReady(null);
       const stream = await navigator.mediaDevices.getUserMedia(kind === 'audio'
         ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } }
         : { video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } }, audio: false });
