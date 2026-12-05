@@ -15,14 +15,16 @@ These are not interchangeable. An 80% capture-quality score is not 80% measureme
 
 ## Check-in acceptance rule
 
-The five core self-reported reflections are fatigue, energy, sleep quality, stress and concentration. A check-in may be saved when at least four of these five fields are supplied with values inside their allowed ranges. This is an 80% **field-completeness** threshold only. It cannot establish that a person's answer is true, that a signal is accurate, or that any clinical interpretation is correct. Missing fields are excluded from the feature vector; they are never filled with an assumed normal value. Optional mood and physical-comfort context must not be guessed or made a barrier to completing the check-in.
+The five core self-reported reflections are fatigue, energy, sleep quality, stress and concentration. All five must be supplied with values inside their allowed ranges before the current check-in can be saved. This is a completeness requirement only. In addition, the current multimodal check-in requires explicit consent and separate server-computed audio and video capture-quality scores of at least 80% each. The 80% threshold describes capture usability, not measurement validity, medical accuracy, or clinical confidence. Missing or unreliable measurements are not imputed as normal.
 
 ## Current product boundary
 
-- The current personal-pattern analysis uses self-reported check-in fields only.
-- The current backend explicitly excludes voice and camera-derived features from its numerical pattern score.
-- The current camera capture routine only examines average image brightness and frame-to-frame pixel change. It does not detect a face, verify face position, track eye landmarks, measure blinking, estimate breathing, or validate facial geometry.
-- The current voice routine estimates waveform-level quantities and speech activity. It does not establish speech intelligibility, identify the spoken words, or demonstrate a disease-specific biomarker.
+- The numerical personal-pattern index still uses the five required self-reported check-in fields only. Audio/video features are stored and baselined separately; they do not change that index.
+- The active `/check-in` flow now requires explicit consent, guided voice and face-video capture, and separate server-computed quality scores of at least 80% for both modalities.
+- Audio extraction currently measures RMS/loudness, estimated SNR, clipping, speech activity and pause ratio, pitch median/variation, zero-crossing rate, spectral centroid and spectral rolloff. Speech rate, jitter, shimmer and HNR are explicitly unavailable in this extractor.
+- Video extraction uses MediaPipe face landmarks and OpenCV to calculate face visibility/position, normalized facial geometry, bilateral landmark symmetry, eye-opening/blink proxies, head movement/stability, exposure, sharpness and regional 2D texture/line-like edge descriptors.
+- Facial edge/texture descriptors are image statistics, not validated skin or crease biomarkers. Ordinary 2D video cannot establish physical crease depth or infer disease, deficiency, age or emotional state.
+- Quality-approved numerical features and modality quality metadata are persisted; raw recordings are not saved as application file records by this check-in workflow. Video decoding uses a short-lived temporary file that is removed during normal cleanup.
 - Uploaded documents are currently summarized as background context. Their laboratory values are not incorporated into the numerical pattern score. OCR or AI extraction is not proof that a value was read correctly.
 
 Until a modality passes the validation steps below, it must not contribute to a health interpretation, a personal-pattern score, a report conclusion, or a clinician-facing claim. Do not collect sensitive audio/video solely to create the impression of multimodal analysis.
@@ -33,7 +35,7 @@ Until a modality passes the validation steps below, it must not contribute to a 
 Self-reported symptoms, energy, fatigue, sleep, stress, concentration, and functional changes can be useful longitudinal context. They are reports of experience, not objective measurements or diagnoses. Preserve the person's wording, timing, severity, duration, frequency, and relevant context. Do not convert an unvalidated symptom checklist into a disease score.
 
 ### Voice and speech
-Speech features such as pitch, intensity, pauses, articulation, speech timing, and prosody are active research areas. A 2025 systematic review and meta-analysis of 96 studies reported promising associations across multiple conditions, but found substantial heterogeneity by language, device, task, feature and algorithm, with high risk of bias in many included studies. Current NUVYRA voice heuristics are not a validated clinical measurement. Keep them out of clinical/personal health interpretation until there is a fixed protocol, validated signal processing, language-specific evaluation, and independent prospective validation.
+The current extractor estimates fundamental frequency from voiced frames, pitch variation, RMS/loudness, speech activity, pause ratio, clipping, approximate SNR and spectral descriptors. It does not currently provide reliable speech rate, jitter, shimmer or HNR; these fields remain unavailable and must not be imputed. These are experimental acoustic descriptors, not validated clinical measurements. Keep them separate from the self-report index and out of clinical interpretation until there is a fixed protocol, validated signal processing, language-specific evaluation, and independent prospective validation.
 
 Reference: https://pubmed.ncbi.nlm.nih.gov/41062257/
 
@@ -44,7 +46,7 @@ References:
 - https://pubmed.ncbi.nlm.nih.gov/40643097/
 
 ### Face, eye and facial movement
-Facial movement and blink metrics are being investigated in neurological research. A recent study included small and imbalanced groups for some diagnoses and explicitly called for expanded longitudinal validation. Its controlled clinic recording setup cannot be assumed equivalent to a user's ordinary phone selfie. Do not infer disease, mood, pain, fatigue, or neurological status from facial appearance or expressions. Do not treat a blink estimate as valid without a verified landmark/tracking method, frame-rate checks, occlusion handling, and test-retest evaluation.
+The current research extractor uses MediaPipe landmarks for normalized face geometry, bilateral landmark symmetry, eye-opening/blink proxies, head movement and stability. OpenCV calculates exposure, sharpness and regional face-image texture/edge descriptors. These measurements remain experimental and sensitive to camera, lighting, frame rate, compression, pose and occlusion. A blink proxy is not a clinical blink assessment. Do not infer disease, mood, pain, fatigue, age, deficiency or neurological status from facial appearance or expressions. 2D image statistics cannot measure physical crease depth.
 
 Reference: https://pubmed.ncbi.nlm.nih.gov/42453495/
 
@@ -71,11 +73,11 @@ Current document OCR/AI summaries do not yet meet this standard. They must not b
 
 - Require every field that is explicitly marked required; validate allowed ranges, units, and internally consistent values.
 - A missing required field means the check-in is incomplete. Explain exactly what is missing.
-- A failed microphone or camera permission request must not be disguised as a successful measurement.
-- Do not force camera or voice capture when those modalities are not used by the analysis.
-- If a future validated modality is enabled, use modality-specific technical checks and reject unusable samples with one short, actionable instruction at a time.
-- Show capture quality separately from data completeness. Never call either one clinical accuracy.
-- Do not proceed with a purported measurement if its own quality controls fail. Exclude it from the report and clearly mark it unavailable; do not impute a normal value.
+- In the current multimodal `/check-in` flow, explicit consent and both recordings are required. If consent or device permission is not available, do not submit a check-in.
+- Audio and video quality are scored separately on the server. If either is below 80%, reject the capture, return the quality diagnostics, and require a retry. The server issues a short-lived, account-bound, single-use signed approval only after both pass.
+- The `/ai/analyze` endpoint rejects requests without a valid signed approval or with either modality below 80%; client-side checks alone are not trusted.
+- Show capture quality separately from survey completeness and baseline deviation. Never call any of them clinical accuracy.
+- Missing or unreliable signal features are omitted and marked unavailable; do not impute a normal value.
 
 ## Validation required before any clinical claim
 
@@ -114,3 +116,14 @@ Use progressive disclosure: one short instruction per screen, a simple illustrat
 ## Release gate
 
 Do not describe a feature as clinically accurate, validated, diagnostic, or ready for clinician decision-making until its evidence file, independent validation, safety review, and intended-use/regulatory review are complete. A successful software build or a passing capture heuristic does not satisfy this gate.
+
+
+## Multimodal privacy and retention (current implementation)
+
+- The active check-in presents a consent statement before enabling the microphone or camera. The consent state is submitted to the server with the quality-check request and is recorded in the signed approval and check-in metadata.
+- Recordings are transmitted to the authenticated API for temporary processing. The check-in workflow does not create a persistent file-upload record or object-storage asset for these recordings. The video decoder stages the WebM bytes in a temporary server file and removes that file in normal cleanup; abrupt process termination can prevent cleanup.
+- The server returns a short-lived signed token containing only extracted numeric features, modality quality scores, the authenticated account identifier, consent flag and expiry. The token expires after 15 minutes and is single-use. The raw media bytes are not placed in this token.
+- On check-in submission, only approved numeric features and modality quality metadata are saved to the existing biomarker-feature and analysis-metadata tables. No raw audio/video file is stored by this check-in flow.
+- The user can delete the stored audio/video-derived feature rows and associated modality quality metadata for an individual check-in using the report's deletion control. This does not delete the check-in's self-reported answers, unrelated account records, or media previously uploaded through the separate general file-upload feature.
+- The separate general `/uploads` feature currently persists uploaded files, including supported voice/video categories. Do not describe that separate upload path as ephemeral; it is outside the check-in capture workflow and has separate retention behaviour.
+- This is an implementation description, not a complete legal privacy notice. Before public release, the product owner must add the data controller's legal identity, contact details, hosting/subprocessor locations, applicable retention periods for other account data, user-rights process, and jurisdiction-specific legal basis after review by qualified privacy counsel.
