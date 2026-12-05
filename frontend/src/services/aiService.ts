@@ -35,6 +35,7 @@ export interface AIAnalysisRequest {
   head_motion?: number;
   head_motion_variability?: number;
   source_duration_seconds: number;
+  multimodal_quality_token?: string;
 }
 
 export interface BiomarkerFeature { name: string; category: string; value: number; deviation?: number | null; }
