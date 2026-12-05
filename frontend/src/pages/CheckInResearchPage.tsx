@@ -55,6 +55,7 @@ export const CheckInResearchPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [mediaFiles, setMediaFiles] = useState<{ audio: File; video: File } | null>(null);
   const [pendingResponse, setPendingResponse] = useState<AIAnalysisResponse | null>(null);
+  const [deletingMedia, setDeletingMedia] = useState(false);
 
   const physicalLabels = PHYSICAL[language] || PHYSICAL.English;
   const observationLabels = OBS[language] || OBS.English;
@@ -156,9 +157,9 @@ export const CheckInResearchPage: React.FC = () => {
     </header>
 
     <section className="rounded-2xl border border-sky-400/20 bg-sky-400/5 px-4 py-3 sm:px-5">
-      <div className="flex items-center gap-2"><span className="text-lg text-sky-300">✦</span><h2 className="text-sm font-semibold text-sky-100">Just your answers. No recording needed.</h2></div>
-      <p className="mt-1 text-xs leading-5 text-slate-300">This version of NUVYRA uses the five reflections you choose to share. Camera and microphone measurements are switched off because everyday lighting, angles and recording conditions can make them unreliable. They are not used in your report or personal-pattern score.</p>
-      <div className="mt-3 flex flex-wrap gap-2"><span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-[10px] text-slate-300">No camera capture</span><span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-[10px] text-slate-300">No microphone capture</span><span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-[10px] text-slate-300">No facial or breathing scores</span></div>
+      <div className="flex items-center gap-2"><span className="text-lg text-sky-300">✦</span><h2 className="text-sm font-semibold text-sky-100">Your reflections and two guided recordings</h2></div>
+      <p className="mt-1 text-xs leading-5 text-slate-300">NUVYRA combines your five reflections with voice and face-video measurements in this experimental research workflow. Both recordings are checked separately and must score at least 80% for capture quality before submission.</p>
+      <div className="mt-3 flex flex-wrap gap-2"><span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-[10px] text-slate-300">Voice quality ≥ 80%</span><span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-[10px] text-slate-300">Video quality ≥ 80%</span><span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-[10px] text-slate-300">Research-only measurements</span></div>
     </section>
 
     {error && <div role="alert" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">{error}</div>}
@@ -246,6 +247,23 @@ export const CheckInResearchPage: React.FC = () => {
         {(result.context.analyzed_documents || []).slice(0, 5).map((doc, index) => <div key={doc.filename + index} className="rounded-2xl border border-slate-800 bg-slate-950/60 p-3"><div className="flex flex-wrap justify-between gap-2"><b className="text-xs text-slate-200">{doc.filename}</b><span className="text-[10px] text-slate-500">{doc.document_type}</span></div>{doc.summary && <p className="mt-2 text-xs leading-5 text-slate-300">{doc.summary}</p>}<p className="mt-2 text-[11px] text-slate-500">Tests mentioned: {doc.tests?.length ? doc.tests.join(', ') : 'Not identified'} · Dates found: {doc.dates?.length ? doc.dates.join(', ') : 'Not identified'}</p></div>)}
       </div>}
 
+      <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 flex flex-wrap items-center justify-between gap-3">
+        <div><p className="text-sm font-semibold text-white">Voice and video measurements</p><p className="mt-1 text-xs text-slate-400">Delete the saved experimental features for this check-in. Raw recordings are not retained by this workflow.</p></div>
+        <button type="button" disabled={deletingMedia || !result.modalities_present.some(item => item === 'acoustic' || item === 'facial_visual')} onClick={async () => {
+          setDeletingMedia(true);
+          try {
+            await aiService.deleteMultimodal(result.check_in_id);
+            setResult(current => current ? {
+              ...current,
+              features: current.features.filter(feature => !['acoustic', 'facial_visual'].includes(feature.category)),
+              modalities_present: current.modalities_present.filter(item => !['acoustic', 'facial_visual'].includes(item)),
+              missing_modalities: [...new Set([...current.missing_modalities, 'acoustic', 'facial_visual'])],
+              limitations: [...current.limitations, 'You deleted the experimental audio/video measurements from this check-in.']
+            } : current);
+          } catch { setError('NUVYRA could not delete these measurements right now. Please try again.'); }
+          finally { setDeletingMedia(false); }
+        }} className="rounded-xl border border-amber-400/40 px-4 py-2 text-xs font-semibold text-amber-200 disabled:opacity-40">{deletingMedia ? 'Deleting…' : 'Delete voice/video measurements'}</button>
+      </div>
       <div className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7"><h3 className="font-semibold">What to keep in mind</h3><ul className="mt-3 space-y-2 text-sm leading-6 text-slate-400">{(result.limitations || []).map(item => <li key={item}>• {item}</li>)}</ul></div>
       <div className="grid sm:grid-cols-2 gap-3"><button type="button" onClick={() => navigate('/trends')} className="rounded-2xl bg-teal-400 py-3 font-semibold text-slate-950">View my trends</button><button type="button" onClick={() => navigate('/dashboard')} className="rounded-2xl border border-slate-700 py-3 font-semibold text-slate-200">Back to home</button></div>
     </section>}
