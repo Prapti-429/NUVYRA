@@ -121,6 +121,10 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady }) => {
         <li>Remove filters; avoid strong backlighting, hats, or anything covering your face.</li>
       </ul>
     </div>
+    <label className="flex items-start gap-3 rounded-xl border border-slate-700 bg-slate-900/70 p-3 cursor-pointer">
+      <input type="checkbox" checked={consent} onChange={e => { setConsent(e.target.checked); onReady(null as any); setQuality(null); }} className="mt-1 accent-sky-400"/>
+      <span className="text-xs leading-5 text-slate-300">I agree to NUVYRA processing these voice and face recordings to calculate experimental signal measurements. The recordings are sent securely for temporary processing, are not intentionally retained by this workflow, and only approved numerical features and quality metadata are saved. I can withdraw consent and delete saved modality measurements from the relevant check-in.</span>
+    </label>
     <div className="grid sm:grid-cols-2 gap-3">
       <div className="rounded-2xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">
         <div className="text-2xl">🎙️</div>
@@ -128,7 +132,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady }) => {
         <p className="text-xs leading-5 text-slate-400">Read naturally: “Today I am taking a moment to check in. I will describe how my day has been, what I have been doing, and anything I have noticed.” Then speak freely for a few seconds.</p>
         <p className="text-xs text-slate-300">{audioFile ? 'Recording prepared' : 'No voice recording yet'}</p>
         {recording === 'audio' ? <button type="button" onClick={stop} className="w-full rounded-xl bg-rose-500/20 border border-rose-400/40 py-2 text-sm text-rose-200">Stop voice recording</button>
-          : <button type="button" disabled={!!recording || checking} onClick={() => start('audio')} className="w-full rounded-xl bg-sky-400 py-2.5 text-sm font-semibold text-slate-950 disabled:opacity-40">{audioFile ? 'Record voice again' : 'Start voice recording'}</button>}
+          : <button type="button" disabled={!consent || !!recording || checking} onClick={() => start('audio')} className="w-full rounded-xl bg-sky-400 py-2.5 text-sm font-semibold text-slate-950 disabled:opacity-40">{audioFile ? 'Record voice again' : 'Start voice recording'}</button>}
         {audioFile && <button type="button" onClick={() => redo('audio')} className="text-xs text-sky-300 underline">Discard and redo voice</button>}
       </div>
       <div className="rounded-2xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">
@@ -137,14 +141,11 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady }) => {
         <p className="text-xs leading-5 text-slate-400">Look toward the camera naturally. Keep your head comfortably still for a few seconds, then slowly look a little left and right when prompted. Do not exaggerate movements.</p>
         <p className="text-xs text-slate-300">{videoFile ? 'Video prepared' : 'No video recording yet'}</p>
         {recording === 'video' ? <button type="button" onClick={stop} className="w-full rounded-xl bg-rose-500/20 border border-rose-400/40 py-2 text-sm text-rose-200">Stop video recording</button>
-          : <button type="button" disabled={!!recording || checking} onClick={() => start('video')} className="w-full rounded-xl bg-sky-400 py-2.5 text-sm font-semibold text-slate-950 disabled:opacity-40">{videoFile ? 'Record video again' : 'Start video recording'}</button>}
+          : <button type="button" disabled={!consent || !!recording || checking} onClick={() => start('video')} className="w-full rounded-xl bg-sky-400 py-2.5 text-sm font-semibold text-slate-950 disabled:opacity-40">{videoFile ? 'Record video again' : 'Start video recording'}</button>}
         {videoFile && <button type="button" onClick={() => redo('video')} className="text-xs text-sky-300 underline">Discard and redo video</button>}
       </div>
     </div>
-    <label className="flex items-start gap-3 rounded-xl border border-slate-700 bg-slate-900/70 p-3 cursor-pointer">
-      <input type="checkbox" checked={consent} onChange={e => { setConsent(e.target.checked); onReady(null as any); setQuality(null); }} className="mt-1 accent-sky-400"/>
-      <span className="text-xs leading-5 text-slate-300">I agree to NUVYRA processing these voice and face recordings to calculate experimental signal measurements. The recordings are sent securely for temporary processing, are not intentionally retained by this workflow, and only approved numerical features and quality metadata are saved. I can withdraw consent and delete saved modality measurements from the relevant check-in.</span>
-    </label>
+
     <div className="flex flex-wrap items-center gap-3">
       <button type="button" disabled={!consent || !audioFile || !videoFile || checking || !!recording} onClick={validate} className="rounded-xl bg-gradient-to-r from-sky-400 to-teal-300 px-5 py-3 text-sm font-semibold text-slate-950 disabled:opacity-40">{checking ? 'Checking recording quality…' : 'Check both recordings'}</button>
       {quality?.quality_passed && <span className="text-sm text-emerald-300">Both recordings passed · Audio {quality.audio.quality_score}% · Video {quality.video.quality_score}%</span>}
