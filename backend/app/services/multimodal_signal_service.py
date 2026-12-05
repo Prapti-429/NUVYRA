@@ -121,7 +121,7 @@ def analyze_video(data: bytes) -> dict[str, Any]:
         height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
         duration = count / fps if fps > 0 else 0
         face_mesh = mp.solutions.face_mesh.FaceMesh(static_image_mode=False, max_num_faces=1, refine_landmarks=True, min_detection_confidence=0.55, min_tracking_confidence=0.55)
-        face_ratios, centers, brightness, sharpness, textures, symmetry, eye_ratios, orientations, regional_texture, geometry = [], [], [], [], [], [], [], [], [], []
+        face_ratios, centers, brightness, sharpness, textures, symmetry, eye_ratios, orientations, regional_texture, geometry, line_density, line_contrast = [], [], [], [], [], [], [], [], [], [], [], []
         sampled = 0
         processed = 0
         sample_every = max(1, int(max(fps, 1) / 12))
@@ -162,6 +162,9 @@ def analyze_video(data: bytes) -> dict[str, Any]:
                 gx, gy = cv2.Sobel(crop, cv2.CV_32F, 1, 0), cv2.Sobel(crop, cv2.CV_32F, 0, 1)
                 mag, ang = cv2.cartToPolar(gx, gy, angleInDegrees=True)
                 textures.append(float(np.mean(mag)))
+                edge_mask = cv2.Canny(crop, 60, 140) > 0
+                line_density.append(float(np.mean(edge_mask)))
+                line_contrast.append(float(np.mean(mag[edge_mask])) if np.any(edge_mask) else None)
                 bins = np.linspace(0, 180, 19)
                 hist, _ = np.histogram(ang % 180, bins=bins, weights=mag)
                 orientations.append(float((np.argmax(hist) + 0.5) * 10))
@@ -215,6 +218,11 @@ def analyze_video(data: bytes) -> dict[str, Any]:
             "video_head_movement_variability": float(np.std(displacements)) if len(displacements)>1 else None,
             "video_landmark_bilateral_symmetry_error": float(np.mean(symmetry)) if symmetry else None,
             "video_texture_edge_strength": float(np.mean(textures)) if textures else None,
+            "video_line_like_edge_density": float(np.mean(line_density)) if line_density else None,
+            "video_line_like_edge_contrast": float(np.mean([x for x in line_contrast if x is not None])) if any(x is not None for x in line_contrast) else None,
+            "video_line_like_edge_density_upper_face": float(np.mean([x[0] for x in regional_texture])) if regional_texture else None,
+            "video_line_like_edge_density_mid_face": float(np.mean([x[1] for x in regional_texture])) if regional_texture else None,
+            "video_line_like_edge_density_lower_face": float(np.mean([x[2] for x in regional_texture])) if regional_texture else None,
             "video_texture_orientation_dominant_deg": float(np.mean(orientations)) if orientations else None,
             "video_texture_upper_face_edge_strength": float(np.mean([x[0] for x in regional_texture])) if regional_texture else None,
             "video_texture_mid_face_edge_strength": float(np.mean([x[1] for x in regional_texture])) if regional_texture else None,
