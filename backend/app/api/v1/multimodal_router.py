@@ -2,7 +2,7 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status, Query
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
@@ -162,8 +162,46 @@ def delete_multimodal_features(
         raise HTTPException(status_code=404, detail="Check-in not found.")
     db.query(BiomarkerFeature).filter(BiomarkerFeature.check_in_id == check_in_id,
         BiomarkerFeature.source_modality.in_(["audio", "video"])).delete(synchronize_session=False)
+    score_row = db.scalar(select(HealthStabilityScore).where(HealthStabilityScore.check_in_id == check_in_id))
+    if score_row is not None:
+        score_metadata = dict(score_row.model_metadata or {})
+        score_metadata.pop("multimodal_research", None)
+        score_row.model_metadata = score_metadata
     metadata = dict(check_in.extra_metadata or {})
     metadata.pop("multimodal_capture", None)
     check_in.extra_metadata = metadata
     db.commit()
     return {"deleted": True, "message": "Stored experimental audio/video measurements were deleted. Raw recordings are not retained by this workflow."}
+
+
+@router.get("/history", status_code=status.HTTP_200_OK)
+def multimodal_history(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+    limit: int = Query(default=300, ge=1, le=2000),
+):
+    """Return only quality-approved, versioned feature observations for this user."""
+    rows = db.execute(
+        select(BiomarkerFeature, DailyCheckIn.check_in_date)
+        .join(DailyCheckIn, DailyCheckIn.id == BiomarkerFeature.check_in_id)
+        .where(DailyCheckIn.user_id == current_user.id,
+               BiomarkerFeature.source_modality.in_(["audio", "video"]))
+        .order_by(DailyCheckIn.check_in_date.desc(), BiomarkerFeature.extracted_at.desc())
+        .limit(limit)
+    ).all()
+    items = []
+    for feature, check_in_date in rows:
+        properties = feature.extra_properties or {}
+        if properties.get("extractor_version") != "multimodal-v1" or float(properties.get("capture_quality_score", 0)) < QUALITY_THRESHOLD:
+            continue
+        items.append({
+            "check_in_id": str(feature.check_in_id), "date": check_in_date.isoformat(),
+            "feature_name": feature.feature_name, "modality": feature.source_modality,
+            "value": float(feature.feature_value),
+            "quality_score": float(properties.get("capture_quality_score", 0)),
+            "baseline_observations": int(properties.get("baseline_n", 0)),
+            "baseline_deviation": properties.get("robust_baseline_deviation"),
+            "research_only": True
+        })
+    return {"items": items, "count": len(items), "quality_threshold": QUALITY_THRESHOLD,
+            "note": "Experimental within-person observations only; not medical conclusions."}
