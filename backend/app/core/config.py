@@ -36,11 +36,9 @@ class Settings(BaseSettings):
     DB_POOL_TIMEOUT: int = 30
     DB_POOL_RECYCLE: int = 1800
     DB_ECHO: bool = False
-    # Comma-separated browser origins allowed to call the API. Keep this
-    # explicit in production instead of relying on a wildcard CORS policy.
-    CORS_ORIGINS: str = "https://digital-biomarker-monitor.onrender.com"
+    # Comma-separated browser origins allowed to call the API.
+    CORS_ORIGINS: str = "https://nuvyra-szme.onrender.com"
 
-    # Resend is preferred for hosted delivery; SMTP remains available as a fallback.
     RESEND_API_KEY: Optional[str] = None
     SMTP_HOST: Optional[str] = None
     SMTP_PORT: int = 587
@@ -48,11 +46,11 @@ class Settings(BaseSettings):
     SMTP_PASSWORD: Optional[str] = None
     SMTP_FROM_EMAIL: Optional[str] = None
     SMTP_USE_TLS: bool = True
-    FRONTEND_URL: str = "https://digital-biomarker-monitor.onrender.com"
+    FRONTEND_URL: str = "https://nuvyra-szme.onrender.com"
 
     @property
     def SQLALCHEMY_DATABASE_URI(self) -> str:
-        """Return the configured PostgreSQL URL, or local SQLite during development.
+        """Return configured PostgreSQL URL, or local SQLite during development.
 
         Production must use the externally managed Neon PostgreSQL database. A
         silent SQLite fallback would make accounts disappear after a Render

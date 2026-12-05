@@ -55,16 +55,13 @@ allowed_origins = [
 app.add_middleware(
     CORSMiddleware,
     # Capacitor's Android WebView uses http://localhost as its app origin.
-    # The hosted website has a separate *.onrender.com origin, so both must be
-    # allowed for the native wrapper to call the same HTTPS API.
+    # The hosted website origin is configured explicitly in CORS_ORIGINS.
     allow_origins=allowed_origins + [
         "http://localhost",
         "https://localhost",
         "capacitor://localhost",
     ],
-    # Allow HTTPS Render service origins while keeping arbitrary origins and
-    # credentialed cross-site requests blocked.
-    allow_origin_regex=r"^https://[a-z0-9-]+\.onrender\.com$",
+    # Keep hosted browser access limited to explicitly configured origins.
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With"],
