@@ -7,7 +7,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
-from app.db.models import User, DailyCheckIn, BiomarkerFeature
+from app.db.models import User, DailyCheckIn, BiomarkerFeature, HealthStabilityScore
 from app.db.session import get_db
 from app.services.multimodal_signal_service import analyze_multimodal, QUALITY_THRESHOLD
 
@@ -71,14 +71,22 @@ async def attach_multimodal_features(
                BiomarkerFeature.source_modality.in_(["audio", "video"]))
     ).all()
     history_by_name = {}
+    history_by_session = {"audio": {}, "video": {}}
     for item in history:
+        properties = item.extra_properties or {}
+        if properties.get("extractor_version") != "multimodal-v1" or float(properties.get("capture_quality_score", 0)) < QUALITY_THRESHOLD:
+            continue
         history_by_name.setdefault(item.feature_name, []).append(float(item.feature_value))
+        history_by_session[item.source_modality].setdefault(str(item.check_in_id), {})[item.feature_name] = float(item.feature_value)
     now_features = []
+    current_vectors = {"audio": {}, "video": {}}
+    pattern_labels = {}
     for modality in ("audio", "video"):
         for name, value in result[modality]["features"].items():
             if value is None or not isinstance(value, (int, float)):
                 continue
             prior = history_by_name.get(name, [])
+            current_vectors[modality][name] = float(value)
             deviation = None
             if len(prior) >= 3:
                 import numpy as np
@@ -95,21 +103,48 @@ async def attach_multimodal_features(
                                   "robust_baseline_deviation": deviation,
                                   "research_only": True, "extractor_version": "multimodal-v1"}
             ))
-            now_features.append({"name": name, "modality": modality, "value": float(value), "baseline_observations": len(prior), "deviation": deviation})
+            pattern = "baseline_building" if len(prior) < 3 else ("notable_personal_change" if deviation is not None and abs(deviation) >= 2 else "within_observed_personal_range")
+            now_features.append({"name": name, "modality": modality, "value": float(value), "baseline_observations": len(prior), "deviation": deviation, "pattern": pattern})
+    # Per-user unsupervised anomaly classification is run independently for
+    # audio and video, and only after five quality-approved historical sessions.
+    for modality in ("audio", "video"):
+        current = current_vectors[modality]
+        sessions = list(history_by_session[modality].values())
+        common = [name for name in current if sum(name in row for row in sessions) >= 5]
+        complete = [row for row in sessions if common and all(name in row for name in common)]
+        if len(common) >= 2 and len(complete) >= 5:
+            try:
+                import numpy as np
+                from sklearn.ensemble import IsolationForest
+                matrix = np.asarray([[row[name] for name in common] for row in complete], dtype=float)
+                model = IsolationForest(n_estimators=100, contamination="auto", random_state=17)
+                model.fit(matrix)
+                prediction = int(model.predict(np.asarray([[current[name] for name in common]], dtype=float))[0])
+                pattern_labels[modality] = "unusual_multivariate_pattern" if prediction < 0 else "within_observed_multivariate_pattern"
+            except Exception:
+                pattern_labels[modality] = "insufficient_model_support"
+        else:
+            pattern_labels[modality] = "baseline_building"
     metadata = dict(check_in.extra_metadata or {})
     metadata["multimodal_capture"] = {
         "consent_recorded": True, "raw_media_retained": False,
         "audio_quality_score": result["audio"]["quality_score"],
         "video_quality_score": result["video"]["quality_score"],
         "quality_threshold": QUALITY_THRESHOLD, "feature_count": len(now_features),
-        "extractor_version": "multimodal-v1", "research_only": True
+        "extractor_version": "multimodal-v1", "research_only": True,
+        "pattern_classification": pattern_labels
     }
     check_in.extra_metadata = metadata
+    score_row = db.scalar(select(HealthStabilityScore).where(HealthStabilityScore.check_in_id == check_in_id))
+    if score_row is not None:
+        score_metadata = dict(score_row.model_metadata or {})
+        score_metadata["multimodal_research"] = metadata["multimodal_capture"]
+        score_row.model_metadata = score_metadata
     db.commit()
     return {"check_in_id": str(check_in_id), "quality_passed": True,
             "audio_quality_score": result["audio"]["quality_score"],
             "video_quality_score": result["video"]["quality_score"],
-            "features": now_features,
+            "features": now_features, "pattern_classification": pattern_labels,
             "limitations": ["Experimental signal descriptors only; not diagnostic or validated medical biomarkers.",
                             "Speech rate, jitter, shimmer and HNR are unavailable in this extractor and are not imputed.",
                             "2D texture descriptors do not measure physical crease depth or infer health, age or emotion."]}
