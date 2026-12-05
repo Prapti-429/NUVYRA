@@ -87,6 +87,10 @@ export const aiService = {
     const response = await apiClient.post('/ai/multimodal/' + checkInId, body);
     return response.data;
   },
+  async multimodalHistory(limit = 300): Promise<any> {
+    const response = await apiClient.get('/ai/multimodal/history', { params: { limit } });
+    return response.data;
+  },
   async deleteMultimodal(checkInId: string): Promise<void> {
     await apiClient.delete('/ai/multimodal/' + checkInId);
   },
