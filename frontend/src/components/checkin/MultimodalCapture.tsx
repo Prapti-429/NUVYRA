@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { aiService } from '../../services/aiService';
 
 type MediaFiles = { audio: File; video: File };
-type Props = { onReady: (files: MediaFiles | null) => void };
+type Props = { onReady: (token: string | null) => void };
 
 async function toWav(blob: Blob): Promise<Blob> {
   const context = new AudioContext();
@@ -91,7 +91,8 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady }) => {
     try {
       const result = await aiService.validateMultimodal(audioFile, videoFile);
       setQuality(result);
-      onReady({ audio: audioFile, video: videoFile });
+      if (!result.analysis_token) throw new Error('The server did not return a valid recording approval. Please run the quality check again.');
+      onReady(result.analysis_token);
     } catch (e: any) {
       const detail = e?.response?.data?.detail;
       setQuality(detail?.audio || detail?.video ? detail : null);
