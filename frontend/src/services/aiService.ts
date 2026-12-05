@@ -66,6 +66,7 @@ export interface AIAnalysisResponse {
   data_quality_score: number; modalities_present: string[]; top_drivers: string[];
   recommendations: string[]; limitations: string[]; missing_modalities: string[];
   persistence_signal: string;
+  multimodal_quality?: { audio_quality_score: number; video_quality_score: number; quality_threshold: number; pattern_classification: Record<string, string>; research_only: boolean };
   context: AIContextSummary;
 }
 export interface AIHistoryPoint { check_in_id: string; score: number; trend: string; confidence: number; generated_at: string; }
