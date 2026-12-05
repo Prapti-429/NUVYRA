@@ -247,6 +247,20 @@ export const CheckInResearchPage: React.FC = () => {
         {(result.context.analyzed_documents || []).slice(0, 5).map((doc, index) => <div key={doc.filename + index} className="rounded-2xl border border-slate-800 bg-slate-950/60 p-3"><div className="flex flex-wrap justify-between gap-2"><b className="text-xs text-slate-200">{doc.filename}</b><span className="text-[10px] text-slate-500">{doc.document_type}</span></div>{doc.summary && <p className="mt-2 text-xs leading-5 text-slate-300">{doc.summary}</p>}<p className="mt-2 text-[11px] text-slate-500">Tests mentioned: {doc.tests?.length ? doc.tests.join(', ') : 'Not identified'} · Dates found: {doc.dates?.length ? doc.dates.join(', ') : 'Not identified'}</p></div>)}
       </div>}
 
+      <section className="rounded-3xl border border-sky-500/20 bg-[#101b2b] p-5 sm:p-7">
+        <h3 className="font-semibold text-white">Measured voice and visual features</h3>
+        <p className="mt-1 text-xs leading-5 text-slate-400">These are experimental signal descriptors, reported separately from your self-reported personal-pattern index. A baseline comparison appears only after at least three compatible earlier measurements.</p>
+        <div className="mt-4 grid sm:grid-cols-2 gap-2">
+          {result.features.filter(feature => ['acoustic', 'facial_visual'].includes(feature.category)).map(feature => (
+            <div key={feature.name} className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
+              <p className="text-xs font-medium text-slate-200 capitalize">{feature.name.replace(/^(audio|video)_/, '').replace(/_/g, ' ')}</p>
+              <p className="mt-1 text-sm font-semibold text-sky-200">{Number(feature.value).toFixed(3)}</p>
+              <p className="mt-1 text-[10px] text-slate-500">{feature.deviation === null || feature.deviation === undefined ? 'Personal baseline building' : 'Robust baseline deviation: ' + feature.deviation + ' MAD'}</p>
+            </div>
+          ))}
+        </div>
+        <p className="mt-3 text-[11px] leading-5 text-slate-500">Unavailable measurements are omitted, never replaced with zero. These features do not establish a diagnosis or a medical conclusion.</p>
+      </section>
       <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 flex flex-wrap items-center justify-between gap-3">
         <div><p className="text-sm font-semibold text-white">Voice and video measurements</p><p className="mt-1 text-xs text-slate-400">Delete the saved experimental features for this check-in. Raw recordings are not retained by this workflow.</p></div>
         <button type="button" disabled={deletingMedia || !result.modalities_present.some(item => item === 'acoustic' || item === 'facial_visual')} onClick={async () => {
