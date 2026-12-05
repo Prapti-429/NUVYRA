@@ -59,8 +59,17 @@ def analyze_audio(data: bytes) -> dict[str, Any]:
         if strength >= 0.35:
             pitches.append(rate / lag)
     pitch_median = float(np.median(pitches)) if len(pitches) >= 5 else None
+    spectral_centroids, spectral_rolloffs = [], []
+    for segment in frames[active][:400]:
+        spectrum = np.abs(np.fft.rfft(segment * np.hanning(len(segment))))
+        frequencies = np.fft.rfftfreq(len(segment), 1 / rate)
+        total = float(np.sum(spectrum))
+        if total > 0:
+            spectral_centroids.append(float(np.sum(frequencies * spectrum) / total))
+            cumulative = np.cumsum(spectrum)
+            spectral_rolloffs.append(float(frequencies[min(np.searchsorted(cumulative, 0.85 * total), len(frequencies)-1)]))
     pitch_cv = float(np.std(pitches) / max(np.mean(pitches), 1e-8)) if len(pitches) >= 5 else None
-    duration_score = 100 if 8 <= duration <= 45 else max(0, 100 - min(abs(duration-8), abs(duration-45))*4)
+    duration_score = 100 if 8 <= duration <= 45 else max(0, 100 - abs(duration - (8 if duration < 8 else 45)) * 10)
     checks = {
         "snr_estimate": (25, max(0, min(100, (snr - 3) * 5))),
         "clipping_distortion": (20, max(0, 100 - clip_fraction * 10000)),
@@ -88,6 +97,8 @@ def analyze_audio(data: bytes) -> dict[str, Any]:
         "audio_speech_rate_wpm": None, "audio_jitter_percent": None,
         "audio_shimmer_percent": None, "audio_hnr_db": None,
         "audio_zero_crossing_rate": float(np.mean(np.abs(np.diff(np.signbit(x))))),
+        "audio_spectral_centroid_hz": float(np.mean(spectral_centroids)) if spectral_centroids else None,
+        "audio_spectral_rolloff_85_hz": float(np.mean(spectral_rolloffs)) if spectral_rolloffs else None,
     }
     return {"quality_score": score, "quality_checks": parts, "reasons": reasons, "features": features, "quality_passed": score >= QUALITY_THRESHOLD}
 
@@ -112,7 +123,7 @@ def analyze_video(data: bytes) -> dict[str, Any]:
         height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
         duration = count / fps if fps > 0 else 0
         face_mesh = mp.solutions.face_mesh.FaceMesh(static_image_mode=False, max_num_faces=1, refine_landmarks=True, min_detection_confidence=0.55, min_tracking_confidence=0.55)
-        face_ratios, centers, brightness, sharpness, textures, symmetry, eye_ratios = [], [], [], [], [], [], []
+        face_ratios, centers, brightness, sharpness, textures, symmetry, eye_ratios, orientations, regional_texture = [], [], [], [], [], [], [], [], []
         sampled = 0
         while cap.isOpened() and sampled < 90:
             ok, frame = cap.read()
@@ -135,12 +146,20 @@ def analyze_video(data: bytes) -> dict[str, Any]:
                 pts = np.array([[lm[i].x, lm[i].y] for i in ids])
                 return (np.linalg.norm(pts[1]-pts[5]) + np.linalg.norm(pts[2]-pts[4])) / max(2*np.linalg.norm(pts[0]-pts[3]), 1e-8)
             eye_ratios.append((ear([33,160,158,133,153,144]) + ear([362,385,387,263,373,380]))/2)
+            pairs = [(33,263),(133,362),(61,291),(78,308),(10,152),(234,454)]
+            center_x = lm[1].x
+            symmetry_error = np.mean([abs((lm[left].x-center_x) + (lm[right].x-center_x)) + abs(lm[left].y-lm[right].y) for left,right in pairs])
+            symmetry.append(float(symmetry_error))
             crop = gray[max(0,int(y0*h)):min(h,int(y1*h)), max(0,int(x0*w)):min(w,int(x1*w))]
             if crop.size:
                 gx, gy = cv2.Sobel(crop, cv2.CV_32F, 1, 0), cv2.Sobel(crop, cv2.CV_32F, 0, 1)
                 mag, ang = cv2.cartToPolar(gx, gy, angleInDegrees=True)
                 textures.append(float(np.mean(mag)))
-                symmetry.append(float(1.0 - abs(np.mean(crop[:, :crop.shape[1]//2]) - np.mean(crop[:, crop.shape[1]//2:])) / 255))
+                bins = np.linspace(0, 180, 19)
+                hist, _ = np.histogram(ang % 180, bins=bins, weights=mag)
+                orientations.append(float((np.argmax(hist) + 0.5) * 10))
+                third = max(1, crop.shape[0] // 3)
+                regional_texture.append([float(np.mean(mag[:third,:])), float(np.mean(mag[third:2*third,:])), float(np.mean(mag[2*third:,:]))])
         cap.release()
         face_mesh.close()
         face_fraction = len(face_ratios) / max(1, math.ceil(sampled / max(1, int(max(fps,1)/5))))
@@ -149,6 +168,9 @@ def analyze_video(data: bytes) -> dict[str, Any]:
         mean_brightness = float(np.mean(brightness)) if brightness else 0
         mean_sharpness = float(np.mean(sharpness)) if sharpness else 0
         stability = float(np.std([c[0] for c in centers]) + np.std([c[1] for c in centers])) if len(centers)>1 else 1
+        displacements = [math.dist(a, b) for a, b in zip(centers, centers[1:])]
+        blink_events = int(sum(1 for a,b in zip(eye_ratios,eye_ratios[1:]) if a > 0.20 and b < 0.16))
+        duration_safe = max(duration, 1e-6)
         checks = {
             "face_detection_visibility": (25, min(100, face_fraction/0.9*100)),
             "face_size_position": (15, min(100, face_size/0.12*100) * max(0, 1-center_error/0.55)),
@@ -173,9 +195,16 @@ def analyze_video(data: bytes) -> dict[str, Any]:
             "video_laplacian_sharpness": mean_sharpness, "video_frame_stability": stability,
             "video_eye_opening_ratio_mean": float(np.mean(eye_ratios)) if eye_ratios else None,
             "video_eye_opening_variability": float(np.std(eye_ratios)) if len(eye_ratios)>1 else None,
-            "video_blink_events_observed": int(sum(1 for a,b in zip(eye_ratios,eye_ratios[1:]) if a>0.20 and b<0.16)) if len(eye_ratios)>1 else None,
+            "video_blink_events_observed": blink_events if len(eye_ratios)>1 else None,
+            "video_blink_events_per_minute": blink_events * 60 / duration_safe if len(eye_ratios)>1 else None,
+            "video_head_displacement_mean": float(np.mean(displacements)) if displacements else None,
+            "video_head_movement_variability": float(np.std(displacements)) if len(displacements)>1 else None,
+            "video_landmark_bilateral_symmetry_error": float(np.mean(symmetry)) if symmetry else None,
             "video_texture_edge_strength": float(np.mean(textures)) if textures else None,
-            "video_left_right_luminance_similarity": float(np.mean(symmetry)) if symmetry else None,
+            "video_texture_orientation_dominant_deg": float(np.mean(orientations)) if orientations else None,
+            "video_texture_upper_face_edge_strength": float(np.mean([x[0] for x in regional_texture])) if regional_texture else None,
+            "video_texture_mid_face_edge_strength": float(np.mean([x[1] for x in regional_texture])) if regional_texture else None,
+            "video_texture_lower_face_edge_strength": float(np.mean([x[2] for x in regional_texture])) if regional_texture else None,
             "video_line_depth": None, "video_facial_landmark_frames": len(face_ratios),
         }
         return {"quality_score":score,"quality_checks":parts,"reasons":reasons,"features":features,"quality_passed":score>=QUALITY_THRESHOLD}
