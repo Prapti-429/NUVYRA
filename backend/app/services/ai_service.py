@@ -229,7 +229,11 @@ class AIService:
             out.append("All five required reflections must be supplied before a check-in can be saved. Completeness is not an accuracy or clinical-confidence measure.")
         return out
 
-    def analyze(self, user_id: UUID, payload: AIAnalysisRequest) -> AIAnalysisResponse:
+    def analyze(self, user_id: UUID, payload: AIAnalysisRequest, multimodal_claims: Optional[dict] = None) -> AIAnalysisResponse:
+        if not multimodal_claims or multimodal_claims.get('consent_recorded') is not True:
+            raise HTTPException(status_code=422, detail='A valid, consented multimodal quality approval is required.')
+        if min(float(multimodal_claims.get('audio_quality_score', 0)), float(multimodal_claims.get('video_quality_score', 0))) < 80:
+            raise HTTPException(status_code=422, detail='Both recordings must pass the 80% capture-quality threshold.')
         current = self._vector(payload)
         quality = self._quality(current, payload)
         invalid_ranges = self._invalid_required_ranges(payload)
@@ -271,7 +275,7 @@ class AIService:
         now = datetime.now(timezone.utc)
         description = 'broadly consistent' if score >= 80 else 'moderately different' if score >= 60 else 'substantially different'
         explanation = f"The five self-reported answers in this check-in are {description} from the personal baseline. NUVYRA compares these answers with earlier check-ins and looks for changes that appear repeatedly over time. Persistence: {persistence}. This is an experimental personal comparison, not a diagnosis or a measure of medical accuracy."
-        check_in = DailyCheckIn(user_id=user_id, check_in_date=date.today(), status="completed", completed_at=now, extra_metadata={"source":"self_report_daily_check_in","model_version":MODEL_VERSION,"quality":quality,"missing_modalities":missing,"persistence":persistence})
+        check_in = DailyCheckIn(user_id=user_id, check_in_date=date.today(), status="completed", completed_at=now, extra_metadata={"source":"self_report_daily_check_in","model_version":MODEL_VERSION,"quality":quality,"missing_modalities":missing,"persistence":persistence,"multimodal_token_jti":multimodal_claims.get("jti")})
         self.db.add(check_in)
         self.db.flush()
         feature_reads = []
@@ -280,8 +284,18 @@ class AIService:
                 value = current[name]
                 self.db.add(BiomarkerFeature(check_in_id=check_in.id, feature_name=name, feature_category=category, feature_value=value, source_modality=category, extracted_at=now, extra_properties={"model_version":MODEL_VERSION,"research_proxy":category in {"breathing","facial_dynamics","eye","gait_movement","head_movement"}}))
                 feature_reads.append(BiomarkerFeatureRead(name=name, category=category, value=value, deviation=deviations.get(name)))
-        metadata = {"model_name":MODEL_NAME,"model_version":MODEL_VERSION,"algorithm":algorithm,"baseline_observations":len(history) + 1,"data_quality_score":quality,"modalities_present":modalities,"missing_modalities":missing,"top_drivers":drivers,"recommendations":recommendations,"limitations":limitations,"persistence_signal":persistence,"source_duration_seconds":payload.source_duration_seconds,"self_report_context":{"mood_deviation":payload.mood_deviation,"mood_level":payload.mood_level,"physical_comfort":payload.physical_comfort,"physical_comfort_observation":payload.physical_comfort_observation,"physical_comfort_notes":payload.physical_comfort_notes,"sleep_hours":payload.sleep_hours,"sleep_awakenings":payload.sleep_awakenings,"optional_observation_fraction":payload.symptom_burden},"context":context.model_dump()}
-        self.db.add(HealthStabilityScore(check_in_id=check_in.id, overall_score=round(score,2), trend_category=trend, confidence=round(confidence,3), generated_at=now, explanation_summary=explanation, model_metadata=metadata))
+        from app.services.multimodal_baseline_service import persist_multimodal_features
+        multimodal_reads, multimodal_metadata = persist_multimodal_features(
+            self.db, user_id, check_in.id, multimodal_claims, now
+        )
+        feature_reads.extend(multimodal_reads)
+        modalities = sorted(set(modalities + ["acoustic", "facial_visual"]))
+        limitations.append("Voice and facial measurements are experimental research features stored separately; they do not contribute to the numerical self-report personal-pattern index.")
+        limitations.append("Speech rate, jitter, shimmer and harmonic-to-noise ratio are unavailable in this extractor and are not imputed.")
+        limitations.append("Facial texture descriptors are 2D image statistics; they do not measure crease depth or infer disease, deficiency, age or emotional state.")
+        limitations.append("The 80% recording-quality threshold measures capture usability only, not medical accuracy.")
+        metadata = {"model_name":MODEL_NAME,"model_version":MODEL_VERSION,"algorithm":algorithm,"baseline_observations":len(history) + 1,"data_quality_score":quality,"modalities_present":modalities,"missing_modalities":missing,"top_drivers":drivers,"recommendations":recommendations,"limitations":limitations,"persistence_signal":persistence,"source_duration_seconds":payload.source_duration_seconds,"self_report_context":{"mood_deviation":payload.mood_deviation,"mood_level":payload.mood_level,"physical_comfort":payload.physical_comfort,"physical_comfort_observation":payload.physical_comfort_observation,"physical_comfort_notes":payload.physical_comfort_notes,"sleep_hours":payload.sleep_hours,"sleep_awakenings":payload.sleep_awakenings,"optional_observation_fraction":payload.symptom_burden},"context":context.model_dump(),"multimodal_research":multimodal_metadata}
+        self.db.add(HealthStabilityScore(check_in_id=check_in.id, overall_score=round(score,2), trend_category=trend, confidence=round(confidence,3), generated_at=now, explanation_summary=explanation + " Voice and video descriptors are experimental and separate from the self-report index.", model_metadata=metadata))
         from app.api.v1.past_history_router import _reward_completed_check_in
         reward = _reward_completed_check_in(self.db, self.db.get(User, user_id), date.today())
         self.db.commit()
