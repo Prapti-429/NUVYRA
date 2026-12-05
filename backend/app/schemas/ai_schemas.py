@@ -12,8 +12,8 @@ class AIAnalysisRequest(BaseModel):
 
     Five 1–5 ratings contribute to the current experimental personal-pattern
     index; all five are required before a check-in is saved. Categorical answers are context only. Legacy sensor
-    fields remain accepted for backwards compatibility but are ignored by the
-    current scoring model and are not collected in the standard check-in.
+    fields remain accepted for backwards compatibility. The current endpoint
+    requires a separately validated, signed multimodal quality token.
     """
     fatigue: Optional[float] = Field(default=None, ge=1, le=5)
     mood_deviation: Optional[float] = Field(default=None, ge=0, le=1)
