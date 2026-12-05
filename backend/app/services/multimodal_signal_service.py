@@ -125,11 +125,14 @@ def analyze_video(data: bytes) -> dict[str, Any]:
         face_mesh = mp.solutions.face_mesh.FaceMesh(static_image_mode=False, max_num_faces=1, refine_landmarks=True, min_detection_confidence=0.55, min_tracking_confidence=0.55)
         face_ratios, centers, brightness, sharpness, textures, symmetry, eye_ratios, orientations, regional_texture = [], [], [], [], [], [], [], [], []
         sampled = 0
-        while cap.isOpened() and sampled < 90:
+        processed = 0
+        sample_every = max(1, int(max(fps, 1) / 5))
+        while cap.isOpened() and processed < 60:
             ok, frame = cap.read()
             if not ok: break
             sampled += 1
-            if sampled % max(1, int(max(fps, 1) / 5)) != 0: continue
+            if sampled % sample_every != 0: continue
+            processed += 1
             h, w = frame.shape[:2]
             gray = cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY)
             result = face_mesh.process(cv2.cvtColor(frame, cv2.COLOR_BGR2RGB))
