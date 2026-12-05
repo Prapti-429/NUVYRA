@@ -13,11 +13,11 @@ services:
       - key: JWT_SECRET_KEY
         sync: false
       - key: CORS_ORIGINS
-        value: https://digital-biomarker-monitor.onrender.com
+        value: https://nuvyra-szme.onrender.com
       - key: ENVIRONMENT
         value: production
       - key: FRONTEND_URL
-        value: https://digital-biomarker-monitor.onrender.com
+        value: https://nuvyra-szme.onrender.com
       - key: RESEND_API_KEY
         sync: false
       - key: SMTP_HOST
