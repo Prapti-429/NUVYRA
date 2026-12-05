@@ -236,6 +236,12 @@ export const CheckInResearchPage: React.FC = () => {
       <section className="rounded-3xl border border-sky-500/20 bg-[#101b2b] p-5 sm:p-7">
         <h3 className="font-semibold text-white">Measured voice and visual features</h3>
         <p className="mt-1 text-xs leading-5 text-slate-400">These are experimental signal descriptors, reported separately from your self-reported personal-pattern index. A baseline comparison appears only after at least three compatible earlier measurements.</p>
+        <div className="mt-3 flex flex-wrap gap-2 text-xs">
+          <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-200">Audio capture quality: {result.multimodal_quality?.audio_quality_score ?? '—'}%</span>
+          <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-200">Video capture quality: {result.multimodal_quality?.video_quality_score ?? '—'}%</span>
+          <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-400">Required: 80% each</span>
+        </div>
+        <p className="mt-2 text-[11px] text-slate-500">Pattern classification — audio: {result.multimodal_quality?.pattern_classification?.audio || 'baseline building'} · video: {result.multimodal_quality?.pattern_classification?.video || 'baseline building'}</p>
         <div className="mt-4 grid sm:grid-cols-2 gap-2">
           {result.features.filter(feature => ['acoustic', 'facial_visual'].includes(feature.category)).map(feature => (
             <div key={feature.name} className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
