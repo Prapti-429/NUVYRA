@@ -121,7 +121,7 @@ def analyze_video(data: bytes) -> dict[str, Any]:
         height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
         duration = count / fps if fps > 0 else 0
         face_mesh = mp.solutions.face_mesh.FaceMesh(static_image_mode=False, max_num_faces=1, refine_landmarks=True, min_detection_confidence=0.55, min_tracking_confidence=0.55)
-        face_ratios, centers, brightness, sharpness, textures, symmetry, eye_ratios, orientations, regional_texture = [], [], [], [], [], [], [], [], []
+        face_ratios, centers, brightness, sharpness, textures, symmetry, eye_ratios, orientations, regional_texture, geometry = [], [], [], [], [], [], [], [], [], []
         sampled = 0
         processed = 0
         sample_every = max(1, int(max(fps, 1) / 12))
@@ -140,8 +140,14 @@ def analyze_video(data: bytes) -> dict[str, Any]:
             lm = result.multi_face_landmarks[0].landmark
             xs, ys = [p.x for p in lm], [p.y for p in lm]
             x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
-            face_ratios.append((x1-x0)*(y1-y0))
+            face_width, face_height = max(x1-x0, 1e-8), max(y1-y0, 1e-8)
+            face_ratios.append(face_width * face_height)
             centers.append(((x0+x1)/2, (y0+y1)/2))
+            interocular = math.dist((lm[33].x, lm[33].y), (lm[263].x, lm[263].y)) / face_width
+            mouth_width = math.dist((lm[61].x, lm[61].y), (lm[291].x, lm[291].y)) / face_width
+            eye_mid = ((lm[33].x + lm[263].x) / 2, (lm[33].y + lm[263].y) / 2)
+            nose_eye = math.dist((lm[1].x, lm[1].y), eye_mid) / face_height
+            geometry.append((face_width / face_height, interocular, mouth_width, nose_eye))
             # Eye aspect ratio using standard six-point eye contours.
             def ear(ids):
                 pts = np.array([[lm[i].x, lm[i].y] for i in ids])
@@ -160,7 +166,10 @@ def analyze_video(data: bytes) -> dict[str, Any]:
                 hist, _ = np.histogram(ang % 180, bins=bins, weights=mag)
                 orientations.append(float((np.argmax(hist) + 0.5) * 10))
                 third = max(1, crop.shape[0] // 3)
-                regional_texture.append([float(np.mean(mag[:third,:])), float(np.mean(mag[third:2*third,:])), float(np.mean(mag[2*third:,:]))])
+                regional_texture.append([
+                    float(np.mean(mag[:third,:])), float(np.mean(mag[third:2*third,:])), float(np.mean(mag[2*third:,:])),
+                    float(np.std(crop[:third,:])), float(np.std(crop[third:2*third,:])), float(np.std(crop[2*third:,:]))
+                ])
         cap.release()
         face_mesh.close()
         face_fraction = len(face_ratios) / max(1, math.ceil(sampled / max(1, int(max(fps,1)/12))))
@@ -192,6 +201,10 @@ def analyze_video(data: bytes) -> dict[str, Any]:
         # Visible surface descriptors are image statistics only, not line-depth or health assessments.
         features = {
             "video_face_visible_fraction": face_fraction, "video_face_area_ratio": face_size,
+            "video_face_aspect_ratio": float(np.mean([g[0] for g in geometry])) if geometry else None,
+            "video_interocular_distance_normalized": float(np.mean([g[1] for g in geometry])) if geometry else None,
+            "video_mouth_width_normalized": float(np.mean([g[2] for g in geometry])) if geometry else None,
+            "video_nose_to_eye_distance_normalized": float(np.mean([g[3] for g in geometry])) if geometry else None,
             "video_face_center_error": center_error, "video_mean_luminance": mean_brightness,
             "video_laplacian_sharpness": mean_sharpness, "video_frame_stability": stability,
             "video_eye_opening_ratio_mean": float(np.mean(eye_ratios)) if eye_ratios else None,
@@ -206,6 +219,9 @@ def analyze_video(data: bytes) -> dict[str, Any]:
             "video_texture_upper_face_edge_strength": float(np.mean([x[0] for x in regional_texture])) if regional_texture else None,
             "video_texture_mid_face_edge_strength": float(np.mean([x[1] for x in regional_texture])) if regional_texture else None,
             "video_texture_lower_face_edge_strength": float(np.mean([x[2] for x in regional_texture])) if regional_texture else None,
+            "video_texture_upper_face_contrast": float(np.mean([x[3] for x in regional_texture])) if regional_texture else None,
+            "video_texture_mid_face_contrast": float(np.mean([x[4] for x in regional_texture])) if regional_texture else None,
+            "video_texture_lower_face_contrast": float(np.mean([x[5] for x in regional_texture])) if regional_texture else None,
             "video_line_depth": None, "video_facial_landmark_frames": len(face_ratios),
         }
         return {"quality_score":score,"quality_checks":parts,"reasons":reasons,"features":features,"quality_passed":score>=QUALITY_THRESHOLD}
