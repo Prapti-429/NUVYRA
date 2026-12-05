@@ -109,7 +109,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady }) => {
 
   return <section className="rounded-3xl border border-sky-400/25 bg-[#0d1929] p-5 sm:p-7 space-y-5">
     <div>
-      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-sky-300">Multimodal research · optional biometric processing consent</p>
+      <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-sky-300">Multimodal research · required consent for voice and face processing</p>
       <h3 className="mt-2 text-xl font-semibold text-white">A short guided recording</h3>
       <p className="mt-2 text-sm leading-6 text-slate-300">Two short recordings help NUVYRA measure voice acoustics and visible facial movement over time. They are not used to diagnose a condition.</p>
     </div>
