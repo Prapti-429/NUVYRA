@@ -53,9 +53,8 @@ export const CheckInResearchPage: React.FC = () => {
   const [result, setResult] = useState<AIAnalysisResponse | null>(null);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
-  const [mediaFiles, setMediaFiles] = useState<{ audio: File; video: File } | null>(null);
-  const [pendingResponse, setPendingResponse] = useState<AIAnalysisResponse | null>(null);
   const [deletingMedia, setDeletingMedia] = useState(false);
+  const [multimodalToken, setMultimodalToken] = useState<string | null>(null);
 
   const physicalLabels = PHYSICAL[language] || PHYSICAL.English;
   const observationLabels = OBS[language] || OBS.English;
@@ -83,7 +82,7 @@ export const CheckInResearchPage: React.FC = () => {
   };
 
   const analyze = async () => {
-    if (!mediaFiles) {
+    if (!multimodalToken) {
       setError('Both voice and face recordings must pass the separate 80% capture-quality check before this check-in can be submitted.');
       return;
     }
@@ -94,7 +93,7 @@ export const CheckInResearchPage: React.FC = () => {
     setLoading(true);
     setError('');
     try {
-      const response = pendingResponse ?? await aiService.analyze({
+      const response = await aiService.analyze({
         ...(fatigue !== null ? { fatigue } : {}),
         ...(energy !== null ? { energy_level: energy } : {}),
         ...(sleep !== null ? { sleep_quality: sleep } : {}),
@@ -106,23 +105,10 @@ export const CheckInResearchPage: React.FC = () => {
         ...(sleepHours !== null ? { sleep_hours: sleepHours } : {}),
         ...(awakenings !== null ? { sleep_awakenings: awakenings } : {}),
         physical_comfort_notes: [physicalNotes, observations.length ? `Other observations selected: ${observations.join(', ')}` : ''].filter(Boolean).join('\n'),
-        source_duration_seconds: 0
+        source_duration_seconds: 0,
+        multimodal_quality_token: multimodalToken
       });
-      setPendingResponse(response);
-      const multimodal = await aiService.attachMultimodal(response.check_in_id, mediaFiles.audio, mediaFiles.video);
-      const measuredFeatures = multimodal.features.map((feature: any) => ({
-        name: feature.name, category: feature.modality === 'audio' ? 'acoustic' : 'facial_visual',
-        value: feature.value, deviation: feature.deviation
-      }));
-      setResult({
-        ...response,
-        features: [...response.features, ...measuredFeatures],
-        modalities_present: [...new Set([...response.modalities_present, 'acoustic', 'facial_visual'])],
-        missing_modalities: response.missing_modalities.filter(item => item !== 'acoustic' && item !== 'facial_visual'),
-        limitations: [...response.limitations, ...multimodal.limitations],
-        explanation: response.explanation + ' Approved audio and video measurements are stored as separate experimental observations and compared only with compatible measurements from your own earlier recordings. Experimental pattern labels: audio — ' + (multimodal.pattern_classification?.audio || 'baseline building') + '; video — ' + (multimodal.pattern_classification?.video || 'baseline building') + '. These labels are not medical conclusions.'
-      });
-      setPendingResponse(null);
+      setResult(response);
     } catch (e: any) {
       if (e?.status === 401) navigate('/login');
       else setError(e?.message || 'NUVYRA could not save this check-in. Please review your answers and try again.');
@@ -218,8 +204,8 @@ export const CheckInResearchPage: React.FC = () => {
       <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
         {[['Today felt', MOODS.find(item => item.key === mood)?.title || 'Not provided'], ['Energy', energy === null ? 'Not answered' : `${energy}/5`], ['Fatigue', fatigue === null ? 'Not answered' : `${fatigue}/5`], ['Sleep', `${sleep === null ? 'Not answered' : `${sleep}/5`}${sleepHours === null ? '' : ` · ${sleepHours}h`}`], ['Stress', stress === null ? 'Not answered' : `${stress}/5`], ['Physical comfort', physical]].map(([label, value]) => <div key={label} className="rounded-2xl border border-slate-800 bg-slate-950/60 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">{label}</p><p className="mt-2 text-sm font-medium text-white">{value}</p></div>)}
       </div>
-      <MultimodalCapture onReady={setMediaFiles} />
-      <div className="grid sm:grid-cols-2 gap-3"><button type="button" onClick={() => setStep(1)} className="rounded-2xl border border-slate-700 py-3 text-sm font-semibold text-slate-200">Back to edit</button><button type="button" disabled={loading || !mediaFiles} onClick={analyze} className="rounded-2xl bg-gradient-to-r from-sky-400 to-teal-300 py-3 text-sm font-semibold text-slate-950 disabled:opacity-50">{loading ? 'Processing approved measurements…' : mediaFiles ? 'Save check-in' : 'Complete both recording quality checks first'}</button></div>
+      <MultimodalCapture onReady={setMultimodalToken} />
+      <div className="grid sm:grid-cols-2 gap-3"><button type="button" onClick={() => setStep(1)} className="rounded-2xl border border-slate-700 py-3 text-sm font-semibold text-slate-200">Back to edit</button><button type="button" disabled={loading || !multimodalToken} onClick={analyze} className="rounded-2xl bg-gradient-to-r from-sky-400 to-teal-300 py-3 text-sm font-semibold text-slate-950 disabled:opacity-50">{loading ? 'Processing approved measurements…' : multimodalToken ? 'Save check-in' : 'Complete both recording quality checks first'}</button></div>
     </section>}
 
     {result && <section className="space-y-5">
