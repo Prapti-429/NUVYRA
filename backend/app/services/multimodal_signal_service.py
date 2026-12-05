@@ -73,7 +73,7 @@ def analyze_audio(data: bytes) -> dict[str, Any]:
         "snr_estimate": (25, max(0, min(100, (snr + 5) * 5))),
         "clipping_distortion": (20, max(0, 100 - clip_fraction * 10000)),
         "speech_content": (20, min(100, speech_activity / 0.35 * 100)),
-        "volume_consistency": (15, max(0, 100 - (float(np.std(rms_frames)) / max(rms, 1e-6)) * 45)),
+        "volume_consistency": (15, max(0, 100 - (float(np.std(rms_frames[active])) / max(float(np.mean(rms_frames[active])) if np.any(active) else 0, 1e-6)) * 60)),
         "duration": (10, duration_score),
         "sample_rate": (10, min(100, rate / 24000 * 100)),
     }
