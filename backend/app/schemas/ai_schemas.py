@@ -88,6 +88,7 @@ class AIAnalysisResponse(BaseModel):
     limitations: List[str] = Field(default_factory=list)
     missing_modalities: List[str] = Field(default_factory=list)
     persistence_signal: str = "INSUFFICIENT_HISTORY"
+    multimodal_quality: Optional[dict] = None
     context: AIContextSummary = Field(default_factory=AIContextSummary)
     model_config = ConfigDict(from_attributes=True)
 
