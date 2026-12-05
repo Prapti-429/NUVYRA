@@ -1,6 +1,8 @@
 """Consent-based, ephemeral multimodal capture validation and feature persistence."""
 from typing import Annotated
-from uuid import UUID
+from uuid import UUID, uuid4
+from datetime import datetime, timedelta, timezone
+import jwt
 
 from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status, Query
 from sqlalchemy import select
@@ -9,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user
 from app.db.models import User, DailyCheckIn, BiomarkerFeature, HealthStabilityScore
 from app.db.session import get_db
+from app.core.config import settings
 from app.services.multimodal_signal_service import analyze_multimodal, QUALITY_THRESHOLD
 
 router = APIRouter(prefix="/ai/multimodal", tags=["Experimental Multimodal Research"])
@@ -38,6 +41,18 @@ async def quality_check(
     result = analyze_multimodal(a, v)
     if not result["quality_passed"]:
         raise HTTPException(status_code=422, detail=result)
+    issued = datetime.now(timezone.utc)
+    claims = {
+        "sub": str(current_user.id), "purpose": "nuvyra_multimodal_checkin",
+        "consent_recorded": True, "jti": str(uuid4()),
+        "audio_quality_score": result["audio"]["quality_score"],
+        "video_quality_score": result["video"]["quality_score"],
+        "audio_features": result["audio"]["features"],
+        "video_features": result["video"]["features"],
+        "extractor_version": "multimodal-v1",
+        "iat": issued, "exp": issued + timedelta(minutes=15)
+    }
+    result["analysis_token"] = jwt.encode(claims, settings.JWT_SECRET_KEY, algorithm=settings.JWT_ALGORITHM)
     return result
 
 
