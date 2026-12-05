@@ -121,7 +121,7 @@ def analyze_video(data: bytes) -> dict[str, Any]:
         height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
         duration = count / fps if fps > 0 else 0
         face_mesh = mp.solutions.face_mesh.FaceMesh(static_image_mode=False, max_num_faces=1, refine_landmarks=True, min_detection_confidence=0.55, min_tracking_confidence=0.55)
-        face_ratios, centers, brightness, sharpness, textures, symmetry, eye_ratios, orientations, regional_texture, geometry, line_density, line_contrast = [], [], [], [], [], [], [], [], [], [], [], []
+        face_ratios, centers, brightness, sharpness, textures, symmetry, eye_ratios, orientations, regional_texture, geometry, line_density, line_contrast, regional_line_density = [], [], [], [], [], [], [], [], [], [], [], [], []
         sampled = 0
         processed = 0
         sample_every = max(1, int(max(fps, 1) / 12))
@@ -169,6 +169,7 @@ def analyze_video(data: bytes) -> dict[str, Any]:
                 hist, _ = np.histogram(ang % 180, bins=bins, weights=mag)
                 orientations.append(float((np.argmax(hist) + 0.5) * 10))
                 third = max(1, crop.shape[0] // 3)
+                regional_line_density.append([float(np.mean(edge_mask[:third,:])), float(np.mean(edge_mask[third:2*third,:])), float(np.mean(edge_mask[2*third:,:]))])
                 regional_texture.append([
                     float(np.mean(mag[:third,:])), float(np.mean(mag[third:2*third,:])), float(np.mean(mag[2*third:,:])),
                     float(np.std(crop[:third,:])), float(np.std(crop[third:2*third,:])), float(np.std(crop[2*third:,:]))
@@ -220,6 +221,9 @@ def analyze_video(data: bytes) -> dict[str, Any]:
             "video_texture_edge_strength": float(np.mean(textures)) if textures else None,
             "video_line_like_edge_density": float(np.mean(line_density)) if line_density else None,
             "video_line_like_edge_contrast": float(np.mean([x for x in line_contrast if x is not None])) if any(x is not None for x in line_contrast) else None,
+            "video_line_like_edge_density_upper_face": float(np.mean([x[0] for x in regional_line_density])) if regional_line_density else None,
+            "video_line_like_edge_density_mid_face": float(np.mean([x[1] for x in regional_line_density])) if regional_line_density else None,
+            "video_line_like_edge_density_lower_face": float(np.mean([x[2] for x in regional_line_density])) if regional_line_density else None,
             "video_line_like_edge_density_upper_face": float(np.mean([x[0] for x in regional_texture])) if regional_texture else None,
             "video_line_like_edge_density_mid_face": float(np.mean([x[1] for x in regional_texture])) if regional_texture else None,
             "video_line_like_edge_density_lower_face": float(np.mean([x[2] for x in regional_texture])) if regional_texture else None,
