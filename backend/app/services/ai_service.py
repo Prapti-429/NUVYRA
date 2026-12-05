@@ -257,7 +257,8 @@ class AIService:
                 },
             )
         history = [row for row in self._history(user_id) if (row[1].model_metadata or {}).get('model_version') == MODEL_VERSION]
-        if any((row[0].extra_metadata or {}).get("multimodal_token_jti") == multimodal_claims.get("jti") for row in history):
+        prior_check_ins = self.db.scalars(select(DailyCheckIn).where(DailyCheckIn.user_id == user_id)).all()
+        if any((item.extra_metadata or {}).get("multimodal_token_jti") == multimodal_claims.get("jti") for item in prior_check_ins):
             raise HTTPException(status_code=409, detail="This recording approval has already been used. Please repeat the recording quality check.")
         context = self._context(user_id)
         score, algorithm, confidence, deviations = self._model_score(current, [r[2] for r in history])
