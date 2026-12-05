@@ -10,6 +10,9 @@ research inference layer without requiring a database:
 """
 
 from types import SimpleNamespace
+from uuid import uuid4
+import pytest
+from fastapi import HTTPException
 
 from app.services.ai_service import AIService, FEATURES, MODALITY_NAMES
 
@@ -93,3 +96,21 @@ def test_no_deviation_is_not_reported_as_persistent() -> None:
     engine = service()
     history = [(None, None, {"energy_level": 100.0}) for _ in range(5)]
     assert engine._persistence({}, history) == "NO_PERSISTENT_DEVIATION"
+
+
+
+def test_analysis_rejects_missing_multimodal_quality_approval() -> None:
+    with pytest.raises(HTTPException) as error:
+        service().analyze(uuid4(), None, multimodal_claims=None)  # type: ignore[arg-type]
+    assert error.value.status_code == 422
+
+
+def test_analysis_rejects_either_modality_below_eighty_percent() -> None:
+    claims = {
+        "consent_recorded": True,
+        "audio_quality_score": 95.0,
+        "video_quality_score": 79.9,
+    }
+    with pytest.raises(HTTPException) as error:
+        service().analyze(uuid4(), None, multimodal_claims=claims)  # type: ignore[arg-type]
+    assert error.value.status_code == 422

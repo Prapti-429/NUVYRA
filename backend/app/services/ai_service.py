@@ -229,7 +229,11 @@ class AIService:
             out.append("All five required reflections must be supplied before a check-in can be saved. Completeness is not an accuracy or clinical-confidence measure.")
         return out
 
-    def analyze(self, user_id: UUID, payload: AIAnalysisRequest) -> AIAnalysisResponse:
+    def analyze(self, user_id: UUID, payload: AIAnalysisRequest, multimodal_claims: Optional[dict] = None) -> AIAnalysisResponse:
+        if not multimodal_claims or multimodal_claims.get('consent_recorded') is not True:
+            raise HTTPException(status_code=422, detail='A valid, consented multimodal quality approval is required.')
+        if min(float(multimodal_claims.get('audio_quality_score', 0)), float(multimodal_claims.get('video_quality_score', 0))) < 80:
+            raise HTTPException(status_code=422, detail='Both recordings must pass the 80% capture-quality threshold.')
         current = self._vector(payload)
         quality = self._quality(current, payload)
         invalid_ranges = self._invalid_required_ranges(payload)
@@ -253,6 +257,9 @@ class AIService:
                 },
             )
         history = [row for row in self._history(user_id) if (row[1].model_metadata or {}).get('model_version') == MODEL_VERSION]
+        prior_check_ins = self.db.scalars(select(DailyCheckIn).where(DailyCheckIn.user_id == user_id)).all()
+        if any((item.extra_metadata or {}).get("multimodal_token_jti") == multimodal_claims.get("jti") for item in prior_check_ins):
+            raise HTTPException(status_code=409, detail="This recording approval has already been used. Please repeat the recording quality check.")
         context = self._context(user_id)
         score, algorithm, confidence, deviations = self._model_score(current, [r[2] for r in history])
         previous = history[0][1].overall_score if history else None
@@ -265,13 +272,13 @@ class AIService:
         limitations = self._limitations(len(history), missing, quality)
         limitations.append("The numerical personal-pattern index uses five self-reported 1–5 ratings only: fatigue, energy, sleep quality, stress and concentration.")
         limitations.append("Overall feeling and physical-comfort choices are kept as context and are not converted into numeric index inputs.")
-        limitations.append("Voice and camera measurements are not collected in the standard check-in and are not used in the index.")
+        limitations.append("Voice and camera measurements are collected only with explicit consent and are not used in the numerical self-report index.")
         if context.document_count:
             limitations.append("Uploaded documents and user-confirmed laboratory entries are available as background context for the report. They are not inputs to the numerical personal-pattern index, and they do not establish a diagnosis.")
         now = datetime.now(timezone.utc)
         description = 'broadly consistent' if score >= 80 else 'moderately different' if score >= 60 else 'substantially different'
         explanation = f"The five self-reported answers in this check-in are {description} from the personal baseline. NUVYRA compares these answers with earlier check-ins and looks for changes that appear repeatedly over time. Persistence: {persistence}. This is an experimental personal comparison, not a diagnosis or a measure of medical accuracy."
-        check_in = DailyCheckIn(user_id=user_id, check_in_date=date.today(), status="completed", completed_at=now, extra_metadata={"source":"self_report_daily_check_in","model_version":MODEL_VERSION,"quality":quality,"missing_modalities":missing,"persistence":persistence})
+        check_in = DailyCheckIn(user_id=user_id, check_in_date=date.today(), status="completed", completed_at=now, extra_metadata={"source":"consented_multimodal_daily_check_in","model_version":MODEL_VERSION,"quality":quality,"missing_modalities":missing,"persistence":persistence,"multimodal_token_jti":multimodal_claims.get("jti")})
         self.db.add(check_in)
         self.db.flush()
         feature_reads = []
@@ -280,12 +287,29 @@ class AIService:
                 value = current[name]
                 self.db.add(BiomarkerFeature(check_in_id=check_in.id, feature_name=name, feature_category=category, feature_value=value, source_modality=category, extracted_at=now, extra_properties={"model_version":MODEL_VERSION,"research_proxy":category in {"breathing","facial_dynamics","eye","gait_movement","head_movement"}}))
                 feature_reads.append(BiomarkerFeatureRead(name=name, category=category, value=value, deviation=deviations.get(name)))
-        metadata = {"model_name":MODEL_NAME,"model_version":MODEL_VERSION,"algorithm":algorithm,"baseline_observations":len(history) + 1,"data_quality_score":quality,"modalities_present":modalities,"missing_modalities":missing,"top_drivers":drivers,"recommendations":recommendations,"limitations":limitations,"persistence_signal":persistence,"source_duration_seconds":payload.source_duration_seconds,"self_report_context":{"mood_deviation":payload.mood_deviation,"mood_level":payload.mood_level,"physical_comfort":payload.physical_comfort,"physical_comfort_observation":payload.physical_comfort_observation,"physical_comfort_notes":payload.physical_comfort_notes,"sleep_hours":payload.sleep_hours,"sleep_awakenings":payload.sleep_awakenings,"optional_observation_fraction":payload.symptom_burden},"context":context.model_dump()}
-        self.db.add(HealthStabilityScore(check_in_id=check_in.id, overall_score=round(score,2), trend_category=trend, confidence=round(confidence,3), generated_at=now, explanation_summary=explanation, model_metadata=metadata))
+        from app.services.multimodal_baseline_service import persist_multimodal_features
+        multimodal_reads, multimodal_metadata = persist_multimodal_features(
+            self.db, user_id, check_in.id, multimodal_claims, now
+        )
+        feature_reads.extend(multimodal_reads)
+        modalities = sorted(set(modalities + ["acoustic", "facial_visual"]))
+        explanation += (
+            " Separate experimental signal-pattern labels: audio "
+            + multimodal_metadata["pattern_classification"].get("audio", "baseline building")
+            + "; video "
+            + multimodal_metadata["pattern_classification"].get("video", "baseline building")
+            + ". These labels do not alter the self-report index and are not medical conclusions."
+        )
+        limitations.append("Voice and facial measurements are experimental research features stored separately; they do not contribute to the numerical self-report personal-pattern index.")
+        limitations.append("Speech rate, jitter, shimmer and harmonic-to-noise ratio are unavailable in this extractor and are not imputed.")
+        limitations.append("Facial texture descriptors are 2D image statistics; they do not measure crease depth or infer disease, deficiency, age or emotional state.")
+        limitations.append("The 80% recording-quality threshold measures capture usability only, not medical accuracy.")
+        metadata = {"model_name":MODEL_NAME,"model_version":MODEL_VERSION,"algorithm":algorithm,"baseline_observations":len(history) + 1,"data_quality_score":quality,"modalities_present":modalities,"missing_modalities":missing,"top_drivers":drivers,"recommendations":recommendations,"limitations":limitations,"persistence_signal":persistence,"source_duration_seconds":payload.source_duration_seconds,"self_report_context":{"mood_deviation":payload.mood_deviation,"mood_level":payload.mood_level,"physical_comfort":payload.physical_comfort,"physical_comfort_observation":payload.physical_comfort_observation,"physical_comfort_notes":payload.physical_comfort_notes,"sleep_hours":payload.sleep_hours,"sleep_awakenings":payload.sleep_awakenings,"optional_observation_fraction":payload.symptom_burden},"context":context.model_dump(),"multimodal_research":multimodal_metadata}
+        self.db.add(HealthStabilityScore(check_in_id=check_in.id, overall_score=round(score,2), trend_category=trend, confidence=round(confidence,3), generated_at=now, explanation_summary=explanation + " Voice and video descriptors are experimental and separate from the self-report index.", model_metadata=metadata))
         from app.api.v1.past_history_router import _reward_completed_check_in
         reward = _reward_completed_check_in(self.db, self.db.get(User, user_id), date.today())
         self.db.commit()
-        return AIAnalysisResponse(check_in_id=check_in.id, overall_score=round(score,2), trend=trend, confidence=round(confidence,3), model_name=MODEL_NAME, model_version=MODEL_VERSION, baseline_observations=len(history) + 1, explanation=explanation, features=feature_reads, generated_at=now, data_quality_score=quality, modalities_present=modalities, top_drivers=drivers, recommendations=recommendations, limitations=limitations, missing_modalities=missing, persistence_signal=persistence, context=context)
+        return AIAnalysisResponse(check_in_id=check_in.id, overall_score=round(score,2), trend=trend, confidence=round(confidence,3), model_name=MODEL_NAME, model_version=MODEL_VERSION, baseline_observations=len(history) + 1, explanation=explanation, features=feature_reads, generated_at=now, data_quality_score=quality, modalities_present=modalities, top_drivers=drivers, recommendations=recommendations, limitations=limitations, missing_modalities=missing, persistence_signal=persistence, multimodal_quality=multimodal_metadata, context=context)
 
     def history(self, user_id: UUID, limit=30):
         rows = [row for row in self._history(user_id, limit) if (row[1].model_metadata or {}).get('model_version') == MODEL_VERSION]
@@ -298,4 +322,4 @@ class AIService:
         c, s, _ = rows[0]
         features = self.db.execute(select(BiomarkerFeature).where(BiomarkerFeature.check_in_id == c.id)).scalars().all()
         m = s.model_metadata or {}
-        return AIAnalysisResponse(check_in_id=c.id, overall_score=round(s.overall_score,2), trend=s.trend_category, confidence=round(s.confidence,3), model_name=str(m.get("model_name",MODEL_NAME)), model_version=str(m.get("model_version",MODEL_VERSION)), baseline_observations=int(m.get("baseline_observations",0)), explanation=s.explanation_summary or "No explanation available.", features=[BiomarkerFeatureRead(name=f.feature_name, category=f.feature_category, value=float(f.feature_value), deviation=None) for f in features if f.feature_name in {name for name, _ in FEATURES}], generated_at=s.generated_at, data_quality_score=float(m.get("data_quality_score",0)), modalities_present=list(m.get("modalities_present",[])), top_drivers=list(m.get("top_drivers",[])), recommendations=list(m.get("recommendations",[])), limitations=list(m.get("limitations",[])), missing_modalities=list(m.get("missing_modalities",[])), persistence_signal=str(m.get("persistence_signal","INSUFFICIENT_HISTORY")), context=self._context(user_id))
+        return AIAnalysisResponse(check_in_id=c.id, overall_score=round(s.overall_score,2), trend=s.trend_category, confidence=round(s.confidence,3), model_name=str(m.get("model_name",MODEL_NAME)), model_version=str(m.get("model_version",MODEL_VERSION)), baseline_observations=int(m.get("baseline_observations",0)), explanation=s.explanation_summary or "No explanation available.", features=[BiomarkerFeatureRead(name=f.feature_name, category=f.feature_category, value=float(f.feature_value), deviation=(f.extra_properties or {}).get("robust_baseline_deviation")) for f in features], generated_at=s.generated_at, data_quality_score=float(m.get("data_quality_score",0)), modalities_present=sorted(set(list(m.get("modalities_present",[])) + [f.feature_category for f in features])), top_drivers=list(m.get("top_drivers",[])), recommendations=list(m.get("recommendations",[])), limitations=list(m.get("limitations",[])), missing_modalities=[item for item in list(m.get("missing_modalities",[])) if item not in {f.feature_category for f in features}], persistence_signal=str(m.get("persistence_signal","INSUFFICIENT_HISTORY")), multimodal_quality=m.get("multimodal_research"), context=self._context(user_id))
