@@ -62,9 +62,7 @@ app.add_middleware(
         "https://localhost",
         "capacitor://localhost",
     ],
-    # Allow HTTPS Render service origins while keeping arbitrary origins and
-    # credentialed cross-site requests blocked.
-    allow_origin_regex=r"^https://[a-z0-9-]+\.onrender\.com$",
+    # Keep hosted browser access limited to explicitly configured origins.
     allow_credentials=False,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "Accept", "Origin", "X-Requested-With"],
