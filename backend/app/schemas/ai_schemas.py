@@ -49,6 +49,7 @@ class AIAnalysisRequest(BaseModel):
     head_motion: Optional[float] = Field(default=None, ge=0)
     head_motion_variability: Optional[float] = Field(default=None, ge=0)
     source_duration_seconds: float = Field(default=0, ge=0, le=300)
+    multimodal_quality_token: Optional[str] = Field(default=None, min_length=20, max_length=12000)
 
 
 class BiomarkerFeatureRead(BaseModel):
