@@ -69,11 +69,13 @@ def analyze_audio(data: bytes) -> dict[str, Any]:
             spectral_rolloffs.append(float(frequencies[min(np.searchsorted(cumulative, 0.85 * total), len(frequencies)-1)]))
     pitch_cv = float(np.std(pitches) / max(np.mean(pitches), 1e-8)) if len(pitches) >= 5 else None
     duration_score = 100 if 8 <= duration <= 45 else max(0, 100 - abs(duration - (8 if duration < 8 else 45)) * 10)
+    active_volume_cv = (float(np.std(rms_frames[active])) / max(float(np.mean(rms_frames[active])), 1e-6)) if np.any(active) else None
+    volume_consistency_score = max(0, 100 - active_volume_cv * 60) if active_volume_cv is not None else 0.0
     checks = {
         "snr_estimate": (25, max(0, min(100, (snr + 5) * 5))),
         "clipping_distortion": (20, max(0, 100 - clip_fraction * 10000)),
         "speech_content": (20, min(100, speech_activity / 0.35 * 100)),
-        "volume_consistency": (15, max(0, 100 - (float(np.std(rms_frames[active])) / max(float(np.mean(rms_frames[active])) if np.any(active) else 0, 1e-6)) * 60)),
+        "volume_consistency": (15, volume_consistency_score),
         "duration": (10, duration_score),
         "sample_rate": (10, min(100, rate / 24000 * 100)),
     }
