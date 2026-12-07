@@ -12,8 +12,8 @@ class AIAnalysisRequest(BaseModel):
 
     Five 1–5 ratings contribute to the current experimental personal-pattern
     index; all five are required before a check-in is saved. Categorical answers are context only. Legacy sensor
-    fields remain accepted for backwards compatibility but are ignored by the
-    current scoring model and are not collected in the standard check-in.
+    fields remain accepted for backwards compatibility. The current endpoint
+    requires a separately validated, signed multimodal quality token.
     """
     fatigue: Optional[float] = Field(default=None, ge=1, le=5)
     mood_deviation: Optional[float] = Field(default=None, ge=0, le=1)
@@ -49,6 +49,7 @@ class AIAnalysisRequest(BaseModel):
     head_motion: Optional[float] = Field(default=None, ge=0)
     head_motion_variability: Optional[float] = Field(default=None, ge=0)
     source_duration_seconds: float = Field(default=0, ge=0, le=300)
+    multimodal_quality_token: Optional[str] = Field(default=None, min_length=20, max_length=12000)
 
 
 class BiomarkerFeatureRead(BaseModel):
@@ -87,6 +88,7 @@ class AIAnalysisResponse(BaseModel):
     limitations: List[str] = Field(default_factory=list)
     missing_modalities: List[str] = Field(default_factory=list)
     persistence_signal: str = "INSUFFICIENT_HISTORY"
+    multimodal_quality: Optional[dict] = None
     context: AIContextSummary = Field(default_factory=AIContextSummary)
     model_config = ConfigDict(from_attributes=True)
 
