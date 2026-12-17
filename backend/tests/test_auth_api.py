@@ -354,11 +354,11 @@ def test_render_frontend_origin_passes_cors_preflight(client: TestClient) -> Non
     response = client.options(
         "/api/v1/auth/login",
         headers={
-            "Origin": "https://digital-biomarker-monitor.onrender.com",
+            "Origin": "https://nuvyra-szme.onrender.com",
             "Access-Control-Request-Method": "POST",
             "Access-Control-Request-Headers": "content-type",
         },
     )
     assert response.status_code == status.HTTP_200_OK
-    assert response.headers.get("access-control-allow-origin") == "https://digital-biomarker-monitor.onrender.com"
+    assert response.headers.get("access-control-allow-origin") == "https://nuvyra-szme.onrender.com"
     assert "POST" in response.headers.get("access-control-allow-methods", "")

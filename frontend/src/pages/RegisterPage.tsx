@@ -36,7 +36,7 @@ export const RegisterPage: React.FC = () => {
     setLoading(true);
     try {
       await register(email.trim().toLowerCase(), password, fullName.trim());
-      navigate('/', { replace: true });
+      navigate('/continue', { replace: true });
     } catch (err: any) {
       const networkFailure = err?.isNetworkError || err?.code === 'NETWORK_ERROR' || err?.code === 'ECONNABORTED';
       setErrorMsg(
