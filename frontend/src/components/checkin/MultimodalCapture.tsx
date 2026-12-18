@@ -125,7 +125,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
       </ul>
     </div>
     <label className="flex items-start gap-3 rounded-xl border border-slate-700 bg-slate-900/70 p-3 cursor-pointer">
-      <input type="checkbox" checked={consent} onChange={e => { setConsent(e.target.checked); onReady(null as any); setQuality(null); }} className="mt-1 accent-sky-400"/>
+      <input type="checkbox" checked={consent} onChange={e => { setConsent(e.target.checked); onReady(null); onQualityReady?.(null); setQuality(null); }} className="mt-1 accent-sky-400"/>
       <span className="text-xs leading-5 text-slate-300">I agree to NUVYRA processing these voice and face recordings to calculate experimental signal measurements. The recordings are sent securely for temporary processing, are not intentionally retained by this workflow, and only approved numerical features and quality metadata are saved. I can withdraw consent and delete saved modality measurements from the relevant check-in.</span>
     </label>
     <div className="grid sm:grid-cols-2 gap-3">
