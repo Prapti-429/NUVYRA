@@ -131,6 +131,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
   const chunks = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
   const mounted = useRef(true);
+  const consentRef = useRef(false);
 
   useEffect(() => {
     mounted.current = true;
@@ -175,7 +176,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
     try {
       const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
       stopTracks(audioStream);
-      if (!mounted.current) return;
+      if (!mounted.current || !consentRef.current) return;
       setAudioPermission(true);
 
       setStatus('Requesting camera access…');
@@ -184,7 +185,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
         video: { facingMode: 'user' }
       });
       stopTracks(videoStream);
-      if (!mounted.current) return;
+      if (!mounted.current || !consentRef.current) return;
       setVideoPermission(true);
       setStatus('Camera and microphone access granted. You can now make both recordings.');
     } catch (permissionError) {
@@ -246,11 +247,13 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
       };
       media.onstop = async () => {
         try {
+          if (!consentRef.current) return;
           const raw = new Blob(chunks.current, { type: media.mimeType || (kind === 'audio' ? 'audio/webm' : 'video/webm') });
           if (!raw.size) throw new Error('No recording data was captured. Please try again and keep the recording running for a few seconds.');
 
           if (kind === 'audio') {
             const wav = await toWav(raw);
+            if (!consentRef.current) return;
             if (!wav.size) throw new Error('The microphone recording could not be prepared. Please record again.');
             if (mounted.current) setAudioFile(new File([wav], 'nuvyra-voice.wav', { type: 'audio/wav' }));
           } else {
@@ -333,6 +336,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
   };
 
   const withdrawConsent = () => {
+    consentRef.current = false;
     if (recorder.current && recorder.current.state !== 'inactive') recorder.current.stop();
     stopTracks(streamRef.current);
     streamRef.current = null;
@@ -378,6 +382,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
             checked={consent}
             onChange={event => {
               if (event.target.checked) {
+                consentRef.current = true;
                 setConsent(true);
                 setError('');
                 setStatus('Consent recorded for this check-in. Next, enable camera and microphone access.');
