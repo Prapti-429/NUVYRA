@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { aiService } from '../../services/aiService';
 
 type MediaFiles = { audio: File; video: File };
-type Props = { onReady: (token: string | null) => void };
+type Props = { onReady: (token: string | null) => void; onQualityReady?: (result: any | null) => void };
 
 async function toWav(blob: Blob): Promise<Blob> {
   const context = new AudioContext();
@@ -33,7 +33,7 @@ async function toWav(blob: Blob): Promise<Blob> {
   } finally { await context.close(); }
 }
 
-export const MultimodalCapture: React.FC<Props> = ({ onReady }) => {
+export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) => {
   const [consent, setConsent] = useState(false);
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -47,7 +47,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady }) => {
 
   const start = async (kind: 'audio' | 'video') => {
     try {
-      setError(''); setQuality(null); onReady(null);
+      setError(''); setQuality(null); onReady(null); onQualityReady?.(null);
       const stream = await navigator.mediaDevices.getUserMedia(kind === 'audio'
         ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } }
         : { video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } }, audio: false });
@@ -91,20 +91,22 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady }) => {
     try {
       const result = await aiService.validateMultimodal(audioFile, videoFile);
       setQuality(result);
+      onQualityReady?.(result);
       if (!result.analysis_token) throw new Error('The server did not return a valid recording approval. Please run the quality check again.');
       onReady(result.analysis_token);
     } catch (e: any) {
       const detail = e?.response?.data?.detail;
       setQuality(detail?.audio || detail?.video ? detail : null);
+      onQualityReady?.(null);
       const reasons = [detail?.audio?.reasons, detail?.video?.reasons].flat().filter(Boolean).join(' ');
       setError(reasons || detail?.message || 'One or both recordings did not pass the 80% quality check. Please adjust the guidance and record again.');
-      onReady(null as any);
+      onReady(null);
     } finally { setChecking(false); }
   };
 
   const redo = (kind: 'audio' | 'video') => {
     if (kind === 'audio') setAudioFile(null); else setVideoFile(null);
-    setQuality(null); setError(''); onReady(null as any);
+    setQuality(null); setError(''); onReady(null); onQualityReady?.(null);
   };
 
   return <section className="rounded-3xl border border-sky-400/25 bg-[#0d1929] p-5 sm:p-7 space-y-5">
@@ -123,7 +125,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady }) => {
       </ul>
     </div>
     <label className="flex items-start gap-3 rounded-xl border border-slate-700 bg-slate-900/70 p-3 cursor-pointer">
-      <input type="checkbox" checked={consent} onChange={e => { setConsent(e.target.checked); onReady(null as any); setQuality(null); }} className="mt-1 accent-sky-400"/>
+      <input type="checkbox" checked={consent} onChange={e => { setConsent(e.target.checked); onReady(null); onQualityReady?.(null); setQuality(null); }} className="mt-1 accent-sky-400"/>
       <span className="text-xs leading-5 text-slate-300">I agree to NUVYRA processing these voice and face recordings to calculate experimental signal measurements. The recordings are sent securely for temporary processing, are not intentionally retained by this workflow, and only approved numerical features and quality metadata are saved. I can withdraw consent and delete saved modality measurements from the relevant check-in.</span>
     </label>
     <div className="grid sm:grid-cols-2 gap-3">

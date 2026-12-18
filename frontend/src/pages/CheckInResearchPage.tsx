@@ -55,6 +55,7 @@ export const CheckInResearchPage: React.FC = () => {
   const [loading, setLoading] = useState(false);
   const [deletingMedia, setDeletingMedia] = useState(false);
   const [multimodalToken, setMultimodalToken] = useState<string | null>(null);
+  const [multimodalQuality, setMultimodalQuality] = useState<any>(null);
 
   const physicalLabels = PHYSICAL[language] || PHYSICAL.English;
   const observationLabels = OBS[language] || OBS.English;
@@ -201,10 +202,50 @@ export const CheckInResearchPage: React.FC = () => {
 
     {step === 2 && !result && <section className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7 space-y-5">
       <div><p className="text-[11px] uppercase tracking-[0.18em] text-teal-300">Almost there</p><h2 className="mt-2 text-xl font-semibold">Your check-in, at a glance</h2><p className="mt-1 text-sm text-slate-400">Take a quick look before saving. You can go back and change anything.</p></div>
-      <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-        {[['Today felt', MOODS.find(item => item.key === mood)?.title || 'Not provided'], ['Energy', energy === null ? 'Not answered' : `${energy}/5`], ['Fatigue', fatigue === null ? 'Not answered' : `${fatigue}/5`], ['Sleep', `${sleep === null ? 'Not answered' : `${sleep}/5`}${sleepHours === null ? '' : ` · ${sleepHours}h`}`], ['Stress', stress === null ? 'Not answered' : `${stress}/5`], ['Physical comfort', physical]].map(([label, value]) => <div key={label} className="rounded-2xl border border-slate-800 bg-slate-950/60 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">{label}</p><p className="mt-2 text-sm font-medium text-white">{value}</p></div>)}
+      <div className="space-y-4">
+        <div className="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
+          <h3 className="text-sm font-semibold text-white">1. Your reflections</h3>
+          <p className="mt-1 text-xs text-slate-400">Your answers are shown exactly as supplied. These five core ratings alone contribute to the experimental self-report index.</p>
+          <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-3">
+            {[
+              ['Overall feeling', MOODS.find(item => item.key === mood)?.title || 'Not provided'],
+              ['Energy', energy === null ? 'Not answered' : `${energy}/5 · ${ratingLabels[0][3][energy - 1]}`],
+              ['Fatigue', fatigue === null ? 'Not answered' : `${fatigue}/5 · ${ratingLabels[1][3][fatigue - 1]}`],
+              ['Sleep quality', sleep === null ? 'Not answered' : `${sleep}/5 · ${ratingLabels[2][3][sleep - 1]}`],
+              ['Concentration', concentration === null ? 'Not answered' : `${concentration}/5 · ${ratingLabels[3][3][concentration - 1]}`],
+              ['Stress', stress === null ? 'Not answered' : `${stress}/5 · ${ratingLabels[4][3][stress - 1]}`],
+              ['Mood rating', moodLevel === null ? 'Skipped' : `${moodLevel}/5 · ${ratingLabels[5][3][moodLevel - 1]}`],
+              ['Hours slept', sleepHours === null ? 'Not provided' : `${sleepHours} hours`],
+              ['Times awakened', awakenings === null ? 'Not provided' : String(awakenings)],
+              ['Physical comfort', physical || 'Not provided'],
+            ].map(([label, value]) => <div key={label} className="rounded-xl border border-slate-800 bg-slate-900/70 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">{label}</p><p className="mt-2 text-sm font-medium text-white">{value}</p></div>)}
+          </div>
+          {physicalNotes && <div className="mt-3 rounded-xl bg-slate-900/70 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">Additional notes</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-200">{physicalNotes}</p></div>}
+          {observations.length > 0 && <div className="mt-3 rounded-xl bg-slate-900/70 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">Other observations</p><p className="mt-1 text-sm text-slate-200">{observations.join(', ')}</p></div>}
+        </div>
+        <MultimodalCapture onReady={setMultimodalToken} onQualityReady={setMultimodalQuality} />
+        {multimodalQuality?.quality_passed && <div className="rounded-2xl border border-teal-400/30 bg-teal-400/5 p-4 space-y-4">
+          <div>
+            <h3 className="text-sm font-semibold text-white">2. Recording measurements included in this check-in</h3>
+            <p className="mt-1 text-xs leading-5 text-slate-400">These values were extracted by the server from the recordings you just submitted for quality review. They are experimental signal descriptors, not diagnoses. Raw recordings are not displayed or retained by this workflow.</p>
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div className="rounded-xl bg-slate-950/70 p-3"><p className="text-[10px] uppercase text-slate-500">Voice capture quality</p><p className="mt-1 text-xl font-semibold text-teal-200">{multimodalQuality.audio?.quality_score ?? '—'}%</p></div>
+            <div className="rounded-xl bg-slate-950/70 p-3"><p className="text-[10px] uppercase text-slate-500">Face-video capture quality</p><p className="mt-1 text-xl font-semibold text-teal-200">{multimodalQuality.video?.quality_score ?? '—'}%</p></div>
+          </div>
+          {(['audio', 'video'] as const).map(modality => {
+            const features = Object.entries(multimodalQuality[modality]?.features || {}).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]));
+            return <div key={modality} className="rounded-xl border border-slate-700 bg-slate-950/60 p-3">
+              <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-200">{modality === 'audio' ? 'Voice / acoustic features' : 'Face / visual features'}</h4>
+              <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                {features.map(([name, value]) => <div key={name} className="flex items-start justify-between gap-3 border-b border-slate-800/70 py-2"><span className="text-xs text-slate-400">{name.replace(/^(audio|video)_/, '').replace(/_/g, ' ')}</span><span className="shrink-0 text-xs font-medium tabular-nums text-white">{value.toFixed(4)}</span></div>)}
+              </div>
+              {features.length === 0 && <p className="mt-2 text-xs text-slate-500">No numeric features were available for this recording.</p>}
+            </div>;
+          })}
+          <p className="text-[11px] leading-5 text-slate-500">Unavailable measurements are omitted rather than replaced with zero. Audio/video features are stored separately and do not change the numerical self-report index.</p>
+        </div>}
       </div>
-      <MultimodalCapture onReady={setMultimodalToken} />
       <div className="grid sm:grid-cols-2 gap-3"><button type="button" onClick={() => setStep(1)} className="rounded-2xl border border-slate-700 py-3 text-sm font-semibold text-slate-200">Back to edit</button><button type="button" disabled={loading || !multimodalToken} onClick={analyze} className="rounded-2xl bg-gradient-to-r from-sky-400 to-teal-300 py-3 text-sm font-semibold text-slate-950 disabled:opacity-50">{loading ? 'Processing approved measurements…' : multimodalToken ? 'Save check-in' : 'Complete both recording quality checks first'}</button></div>
     </section>}
 
