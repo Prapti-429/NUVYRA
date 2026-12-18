@@ -1,122 +1,133 @@
 # NUVYRA
 
-**Longitudinal health-monitoring prototype built around multimodal everyday signals.**
+**A personal longitudinal health-monitoring project built around everyday observations and multimodal signals.**
 
-NUVYRA explores how repeated, structured observations collected between clinical visits can help make changes in a person's health trajectory easier to see over time.
+NUVYRA explores how repeated, structured observations collected between clinical visits can make changes in a person's day-to-day experience easier to review over time. It brings self-reported reflections together with experimental voice and face-video signal measurements, then organizes approved observations for longitudinal review.
 
-The current prototype combines **daily self-report with voice, camera-based facial/eye observations, movement and breathing proxies, and longitudinal trend views**. It is designed as an observational and decision-support layer — **not as a diagnostic system, medical device, or replacement for a clinician.**
+NUVYRA is an observational software prototype. It is **not a diagnostic system, medical device, or substitute for professional medical care**.
 
-> **Project status:** Working prototype / pre-incubation stage. The system is intended for development, testing, and exploration of longitudinal monitoring workflows; it has not been clinically validated.
+> **Project status:** Actively developed prototype. The methods and derived features have not been clinically validated and should be treated as exploratory.
 
-## Why NUVYRA?
+## Project overview
 
-Healthcare observations are often episodic. A person may experience gradual changes between appointments, while the clinical record mainly captures what is observed or reported during a relatively small number of encounters.
+Many health-related changes are gradual. A single appointment or isolated measurement may not capture what has changed between visits. NUVYRA is built around a simple idea: repeated observations can provide context when they are considered against an individual's own history.
 
-NUVYRA explores a different workflow:
+The workflow is designed to connect:
 
-**Repeated everyday observations → longitudinal baseline → multimodal features → trend/context → structured review**
+**Daily reflections → guided signal capture → quality checks → structured observations → personal trends and review**
 
-The focus is not collecting more data for its own sake. The goal is to preserve **context and change over time**.
+The emphasis is on continuity, context, and making the limitations of each signal visible—not on making a diagnosis.
 
-## What the prototype does
+## What NUVYRA includes
 
-### Daily multimodal check-in
+### Daily check-in
 
-A user can complete a structured check-in that combines:
+The daily check-in combines a structured reflection with two guided recordings.
 
-- Self-reported symptoms and day-to-day observations
-- Voice recording and speech features
-- Camera-based facial/eye observations
-- Whole-frame movement proxies
-- Breathing-related visual proxies
-- Repeated observations that can be compared against a person's own history
+**Self-reported reflections**
 
-The interface also communicates important limitations of camera-derived measurements, such as sensitivity to lighting and the fact that movement observations are not a clinical gait examination.
+The check-in collects five core ratings:
 
-### Longitudinal dashboard
+- Energy
+- Fatigue
+- Sleep quality
+- Concentration
+- Stress
 
-NUVYRA organizes repeated observations into a longitudinal view rather than treating each check-in as an isolated event. The dashboard surfaces recent measurements, changes, and a derived stability/status view for the prototype.
+It can also include optional context such as overall feeling, mood rating, sleep duration, number of awakenings, physical comfort, additional notes, and selected observations.
 
-### Digital-biomarker exploration
+**Guided voice and face-video capture**
 
-The project contains feature extraction and interpretation logic for signals such as:
+With the user's explicit consent, the check-in can capture a short voice recording and a short face video. The current workflow evaluates the recordings separately:
 
-- Voice/speech characteristics
-- Facial and eye/blink observations
-- Movement-related proxies
-- Breathing-related observations
-- Sleep, stress, energy, concentration, mood, fatigue, and other self-reported context
+- Voice recording quality must meet the 80% acceptance threshold.
+- Face-video recording quality must independently meet the 80% acceptance threshold.
 
-These features are intended as **observational proxies**, not established clinical biomarkers or diagnostic measurements.
+These are technical recording-usability checks. They are **not health scores** and do not indicate whether a person is healthy or unwell.
 
-### Clinical View
+**Combined pre-submission review**
 
-The prototype includes a structured **Clinical View** that brings together participant-reported information, clinical telemetry, and NUVYRA observations for observational review.
+Before saving, the review brings together the user's submitted reflections and the numerical voice and visual features returned by the server after a successful quality check. Available numeric features are shown as returned; unavailable measurements are not represented as zero.
 
-It explicitly does **not** diagnose, triage, or replace clinical judgment.
+The self-report index remains separate from the audio/video feature measurements. The multimodal measurements do not silently alter the self-report ratings or index.
+
+### Longitudinal dashboard and trends
+
+NUVYRA is designed to organize repeated check-ins into a personal timeline. The dashboard and history views help users review observations and changes over time instead of treating each entry as an isolated event.
+
+Any derived status, score, or trend in the prototype is an exploratory summary—not a clinical conclusion.
+
+### Multimodal signal exploration
+
+The backend includes processing for experimental signal descriptors from supported inputs. Depending on the modality and the data available, these may include acoustic characteristics and visual observations related to facial movement or eye activity.
+
+The presence of a feature does not establish that it is a validated digital biomarker. Recording conditions, hardware, environment, lighting, movement, and individual differences can affect the measurements.
+
+### Reports and structured review
+
+The application includes longitudinal review functionality intended to help organize a person's recorded observations and their context. These views are intended for information review and prototype evaluation, not diagnosis, triage, or treatment decisions.
 
 ### AI companion
 
-NUVYRA includes an AI companion layer that can answer questions about the platform and explain concepts such as baselines, trends, and the signals being collected. It is intended to help users understand their data and the prototype workflow, rather than provide medical diagnosis or treatment decisions.
+NUVYRA includes an AI companion intended to explain parts of the product and help users understand platform concepts and their recorded information. It is not intended to diagnose conditions, prescribe treatment, or replace a qualified healthcare professional.
 
-## Core idea
+## How the check-in handles multimodal data
 
-A single measurement can be noisy. A repeated observation can provide context.
+The current check-in flow is deliberately separated into stages:
 
-NUVYRA therefore emphasizes **personal longitudinal baselines** rather than assuming that one universal threshold can describe every person.
+1. The user completes the five required self-report reflections and may add optional context.
+2. The user gives consent before voice and face-video capture.
+3. The browser records the two modalities separately.
+4. The backend evaluates each recording's technical quality. Both must meet the 80% threshold for the workflow to proceed.
+5. The server returns the quality results and available numerical features for the pre-submission review.
+6. The user can inspect the reflections and returned measurements before submitting the check-in.
+7. The approved modality features are associated with the saved check-in through the existing backend workflow.
 
-The project is exploring how multimodal signals can be organized around that baseline while keeping uncertainty, data quality, and the limits of each signal visible to the user.
+Raw recordings are sent for processing and are not intended to be retained by this workflow. The application stores approved numerical feature data and quality metadata rather than presenting the recordings as clinical evidence. Users should review the in-product consent and privacy information before recording.
 
-## Architecture
+## Technology and architecture
 
-NUVYRA is currently organized as a React frontend and a Python/FastAPI backend.
+NUVYRA uses a separate frontend and backend.
+
+| Layer | Technologies |
+|---|---|
+| Frontend | React, TypeScript, Vite, React Router, Tailwind CSS, Axios |
+| Backend | Python, FastAPI, Uvicorn, Pydantic |
+| Data layer | PostgreSQL-compatible database, SQLAlchemy, Alembic |
+| Authentication | JWT-based authentication |
+| Signal processing | OpenCV, Pillow, scikit-learn, and application-specific processing services |
+| Deployment configuration | Render |
+
+### Repository layout
 
 ```text
-NUVYRA
-├── frontend/                 # React + TypeScript web application
+NUVYRA/
+├── frontend/                 # React + TypeScript application
 │   └── src/
-│       ├── pages/            # Dashboard, check-ins, biomarkers, Clinical View, etc.
+│       ├── components/       # Shared UI and check-in components
+│       ├── pages/            # Dashboard, check-in, reports, and review pages
+│       ├── services/         # API clients and frontend services
 │       └── ...
-│
-├── backend/                 # FastAPI application
+├── backend/                  # FastAPI application
 │   ├── app/
-│   │   ├── api/              # API routes and authentication
-│   │   ├── services/         # AI, companion and application services
+│   │   ├── api/              # API routes
+│   │   ├── services/         # Application and signal-processing services
 │   │   ├── db/               # Database/session layer
 │   │   └── ...
 │   ├── alembic/              # Database migrations
-│   ├── model.py              # Domain/database models
+│   ├── main.py               # FastAPI entry point
 │   └── requirements.txt
-│
-└── render.yaml              # Deployment configuration
+└── render.yaml               # Render service configuration
 ```
 
-### Main technologies
+## Run locally
 
-**Frontend**
-- React
-- TypeScript
-- React Router
-- React Hook Form
-- Tailwind CSS
-- Axios
+### Requirements
 
-**Backend**
-- Python
-- FastAPI
-- Uvicorn
-- SQLAlchemy
-- Alembic
-- Pydantic / pydantic-settings
-- PostgreSQL-compatible database connectivity via psycopg
-- JWT-based authentication
-- OpenCV for computer-vision processing
-- scikit-learn for machine-learning utilities
-- Pillow for image processing
-
-The repository also includes automated backend compilation/regression checks through GitHub Actions.
-
-## Local development
+- Node.js and npm
+- Python 3.11 (the deployment configuration specifies Python 3.11.8)
+- A PostgreSQL-compatible database
+- The environment variables required by the backend configuration
 
 ### 1. Clone the repository
 
@@ -125,22 +136,24 @@ git clone https://github.com/Prapti-429/NUVYRA.git
 cd NUVYRA
 ```
 
-### 2. Backend
+### 2. Configure and run the backend
 
-Create and activate a Python virtual environment, then install the backend dependencies:
+Create a virtual environment:
 
 ```bash
 cd backend
 python -m venv .venv
 ```
 
-**Windows:**
+Activate it.
 
-```bash
-.venv\Scripts\activate
+**Windows**
+
+```powershell
+.venv\\Scripts\\Activate.ps1
 ```
 
-**macOS/Linux:**
+**macOS/Linux**
 
 ```bash
 source .venv/bin/activate
@@ -152,84 +165,95 @@ Install dependencies:
 pip install -r requirements.txt
 ```
 
-The backend uses environment-based configuration for items such as the database connection and authentication settings. Configure the required environment variables for your local deployment before starting the application.
+Configure the backend environment variables for your local database, authentication secret, CORS origins, and any other enabled integrations. Do not commit secrets or production credentials.
 
-Run database migrations:
+Apply database migrations and start the API:
 
 ```bash
 python -m alembic upgrade head
-```
-
-Start the API:
-
-```bash
 python -m uvicorn main:app --reload
 ```
 
-### 3. Frontend
+The API documentation is available at `/docs` while the local backend is running.
 
-From the repository root, install the frontend dependencies using the project's package manager and start the React development server according to the frontend configuration.
+### 3. Configure and run the frontend
 
-The frontend communicates with the FastAPI backend through the configured API base URL.
+In a second terminal:
+
+```bash
+cd frontend
+npm install
+```
+
+Set `VITE_API_BASE_URL` to the base URL of the backend API, including its API prefix. For example, if the backend is running locally on port 8000 and uses the `/api/v1` prefix:
+
+```env
+VITE_API_BASE_URL=http://localhost:8000/api/v1
+```
+
+Start the development server:
+
+```bash
+npm run dev
+```
+
+To run the frontend's TypeScript check and production build:
+
+```bash
+npm run build
+```
+
+The build script runs the TypeScript check before creating the Vite production bundle.
 
 ## Deployment
 
-The repository includes Render configuration for the backend. The deployment configuration installs `backend/requirements.txt`, applies Alembic migrations, and starts the FastAPI application with Uvicorn.
+The repository includes a Render Blueprint configuration in `render.yaml` for separate frontend and backend services. The backend service installs the Python requirements, applies Alembic migrations, and starts FastAPI with Uvicorn. The frontend service builds the Vite application and publishes the generated static files.
 
-Production deployments should use environment variables for secrets and infrastructure configuration rather than committing credentials to the repository.
+Set environment variables and secrets in the deployment environment. In particular, configure the frontend API base URL and backend database, authentication, and allowed-origin settings for the actual deployed service URLs.
 
-## Data and safety considerations
+A successful source-code merge does not by itself establish that a deployment has completed. Check the hosting provider's deployment status before treating a change as live.
 
-NUVYRA works with information that can be sensitive in a real-world health setting. The current project should therefore be treated as a **prototype**, not a production clinical system.
+## Privacy, consent, and limitations
 
-Important limitations:
+NUVYRA works with information that can be sensitive in a real-world health setting. The current implementation is a prototype and should be evaluated accordingly.
 
-- The prototype has **not been clinically validated**.
-- Digital features are proxies and can be affected by recording quality, lighting, device differences, environment, and user behavior.
+- Voice and face-video capture requires explicit in-product consent.
+- The two modalities are checked separately for technical recording quality.
+- Recording quality is not a measure of health, diagnostic accuracy, or clinical usefulness.
+- Extracted values are experimental signal descriptors, not established clinical biomarkers.
+- Features may be affected by device differences, lighting, background noise, recording position, environment, user behavior, and processing limitations.
 - A change in a feature does not establish a medical cause.
-- The system is not intended to diagnose disease or replace professional medical judgment.
-- Prototype data should not be treated as a substitute for medical records or professional care.
+- The self-report index and multimodal measurements are kept distinct in the current check-in workflow.
+- The prototype has not been clinically validated and is not intended for diagnosis, triage, treatment, or emergency decisions.
 
-If the system is developed for real-world clinical use, additional work would be required around clinical validation, privacy, security, consent, data governance, model evaluation, bias assessment, reliability, and applicable regulatory requirements.
+Any real-world clinical deployment would require substantial additional work, including clinical validation, privacy and security review, informed-consent design, data governance, bias and reliability evaluation, and assessment of applicable regulatory requirements.
 
-## Current scope
+Do not use NUVYRA to make medical decisions or delay seeking professional care.
 
-The current build focuses on demonstrating the core longitudinal workflow:
+## Development direction
 
-1. Create/authenticate a user account.
-2. Complete repeated check-ins.
-3. Capture multimodal observations where supported by the device/browser.
-4. Extract and store structured features.
-5. Compare observations over time.
-6. Present longitudinal trends and context.
-7. Provide a structured observational/clinical review layer.
+Areas being explored include:
 
-This is an actively developing prototype. Some capabilities represented in the product interface are exploratory and should not be interpreted as clinically established functionality.
+- More robust personal-baseline methods
+- Better signal-quality feedback and uncertainty reporting
+- Evaluation of individual audio and visual features
+- More complete longitudinal reporting and exports
+- Clearer consent, privacy, and data-management controls
+- Clinician-informed review workflows
+- Testing across devices, recording environments, and diverse users
 
-## Roadmap
+These are development directions, not claims that every capability is complete or clinically established.
 
-The project is being developed toward a more rigorous longitudinal-monitoring platform. Areas for future work include:
+## Project authorship
 
-- Better personal-baseline modeling
-- Improved signal-quality checks and uncertainty reporting
-- More robust multimodal feature extraction
-- Longitudinal reports and structured exports
-- Stronger privacy and consent controls
-- More systematic validation of individual features
-- Clinician-informed workflow design
-- Integration with clinical systems or devices where appropriate
-- Evaluation across diverse devices, environments, and populations
+**Created and developed by Prapti Sharma.**
 
-## Author
-
-**Prapti Sharma**
-
-NUVYRA is an independently developed student prototype exploring the intersection of software engineering, AI, and longitudinal health monitoring.
+NUVYRA is an independently developed project. Product direction, design, implementation, and ongoing development are led by its creator.
 
 ## Disclaimer
 
-NUVYRA is a software prototype for research, development, and exploration. It is **not a medical device and does not provide medical diagnosis, treatment, triage, or emergency advice**. Information or observations produced by the prototype should not be used as a substitute for advice from a qualified healthcare professional.
+NUVYRA is a software prototype for development and exploratory use. It is **not a medical device** and does not provide medical diagnosis, treatment, triage, or emergency advice. Its outputs should not be used as a substitute for advice from a qualified healthcare professional.
 
 ## License
 
-A project license has not currently been specified in this repository. Until a license is added, the repository should not be assumed to grant permission to reuse, modify, or redistribute the code.
+No license has currently been specified in this repository. Unless and until a license is added, no permission to reuse, modify, or redistribute this code should be assumed.
