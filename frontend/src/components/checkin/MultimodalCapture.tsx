@@ -2,7 +2,7 @@ import React, { useRef, useState } from 'react';
 import { aiService } from '../../services/aiService';
 
 type MediaFiles = { audio: File; video: File };
-type Props = { onReady: (token: string | null) => void };
+type Props = { onReady: (token: string | null) => void; onQualityReady?: (result: any | null) => void };
 
 async function toWav(blob: Blob): Promise<Blob> {
   const context = new AudioContext();
@@ -33,7 +33,7 @@ async function toWav(blob: Blob): Promise<Blob> {
   } finally { await context.close(); }
 }
 
-export const MultimodalCapture: React.FC<Props> = ({ onReady }) => {
+export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) => {
   const [consent, setConsent] = useState(false);
   const [audioFile, setAudioFile] = useState<File | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
@@ -47,7 +47,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady }) => {
 
   const start = async (kind: 'audio' | 'video') => {
     try {
-      setError(''); setQuality(null); onReady(null);
+      setError(''); setQuality(null); onReady(null); onQualityReady?.(null);
       const stream = await navigator.mediaDevices.getUserMedia(kind === 'audio'
         ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false } }
         : { video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } }, audio: false });
@@ -91,20 +91,22 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady }) => {
     try {
       const result = await aiService.validateMultimodal(audioFile, videoFile);
       setQuality(result);
+      onQualityReady?.(result);
       if (!result.analysis_token) throw new Error('The server did not return a valid recording approval. Please run the quality check again.');
       onReady(result.analysis_token);
     } catch (e: any) {
       const detail = e?.response?.data?.detail;
       setQuality(detail?.audio || detail?.video ? detail : null);
+      onQualityReady?.(null);
       const reasons = [detail?.audio?.reasons, detail?.video?.reasons].flat().filter(Boolean).join(' ');
       setError(reasons || detail?.message || 'One or both recordings did not pass the 80% quality check. Please adjust the guidance and record again.');
-      onReady(null as any);
+      onReady(null);
     } finally { setChecking(false); }
   };
 
   const redo = (kind: 'audio' | 'video') => {
     if (kind === 'audio') setAudioFile(null); else setVideoFile(null);
-    setQuality(null); setError(''); onReady(null as any);
+    setQuality(null); setError(''); onReady(null); onQualityReady?.(null);
   };
 
   return <section className="rounded-3xl border border-sky-400/25 bg-[#0d1929] p-5 sm:p-7 space-y-5">
