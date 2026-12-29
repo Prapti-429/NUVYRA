@@ -36,8 +36,18 @@ export const SettingsPage: React.FC = () => {
         </div>
       </section>
       <div className="rounded-2xl bg-gradient-to-br from-[#121B2B] to-[#0E1524] border border-sky-500/20 p-6 space-y-4">
-        <div className="flex items-center gap-2"><h2 className="text-base font-bold text-white">Privacy-First Architecture</h2><InfoButton title="Privacy-first design">NUVYRA is a research prototype. When you explicitly consent in a check-in, voice and video are sent over the authenticated connection for temporary server-side processing. Approved numerical features and quality metadata are saved; this workflow does not intentionally retain the raw recordings. You can delete saved voice/video-derived features from the check-in result. This is not a medical device and does not diagnose disease.</InfoButton></div>
-        <p className="text-xs text-slate-300 leading-relaxed">Voice and face recordings are processed only after a separate consent action. The server checks each modality against the 80% capture-quality threshold, rejects failed recordings, and saves only approved numerical measurements and quality metadata. Raw media is not intentionally retained by this workflow; video decoding may use a short-lived temporary processing file that is deleted after extraction. Deleting a check-in's modality measurements removes its saved audio/video feature rows and associated quality metadata. This control does not delete other account records or previously uploaded files. This description applies only to the guided check-in capture; the separate general file-upload feature has different storage behaviour and can retain files uploaded there.</p>
+        <div className="flex flex-wrap items-center gap-2"><h2 className="text-base font-bold text-white">Privacy, in plain language</h2><span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">Guided check-in</span><InfoButton title="Privacy scope">This disclosure applies only to the guided voice/video check-in. The separate general file-upload feature has different storage and retention behaviour. NUVYRA is a research prototype, not a medical device.</InfoButton></div>
+        <div className="rounded-xl border border-emerald-400/20 bg-emerald-400/5 p-4 space-y-2">
+          <p className="text-sm font-semibold text-white">What happens when you record</p>
+          <ul className="space-y-1 text-xs leading-5 text-slate-300">
+            <li>• Voice and video are sent to the authenticated service only after your separate consent.</li>
+            <li>• The guided check-in does not intentionally retain raw recordings.</li>
+            <li>• Approved numerical descriptors and capture-quality metadata may be saved with the check-in.</li>
+            <li>• Video processing can use a short-lived temporary file. Cleanup is attempted after processing, but an abrupt server interruption can prevent cleanup.</li>
+            <li>• You can delete the saved audio/video-derived measurements and quality metadata for an individual check-in. This does not delete your self-reported answers or unrelated uploaded files.</li>
+          </ul>
+        </div>
+        <p className="text-[11px] leading-5 text-slate-400">Important: files uploaded separately through the general Files feature follow a different storage path and may be retained. Do not treat this guided check-in privacy description as applying to those uploads.</p>
       </div>
       <div className="rounded-2xl bg-[#111827] border border-slate-800 p-6 space-y-6 divide-y divide-slate-800">
         <div className="flex items-center justify-between pt-2">
