@@ -61,6 +61,7 @@ export const CheckInResearchPage: React.FC = () => {
   const [originalAudio, setOriginalAudio] = useState<File | null>(null);
   const [analysisAudio, setAnalysisAudio] = useState<File | null>(null);
   const [originalVideo, setOriginalVideo] = useState<File | null>(null);
+  const [multimodalResult, setMultimodalResult] = useState<any>(null);
   const [baselineCount, setBaselineCount] = useState(0);
   const [baselineLoading, setBaselineLoading] = useState(true);
 
@@ -125,8 +126,10 @@ export const CheckInResearchPage: React.FC = () => {
         multimodal_quality_token: multimodalToken
       });
       try {
-        await aiService.attachMultimodal(response.check_in_id, analysisAudio, originalVideo, originalAudio);
+        const mediaResponse = await aiService.attachMultimodal(response.check_in_id, analysisAudio, originalVideo, originalAudio);
+        setMultimodalResult(mediaResponse);
       } catch (mediaError) {
+        setMultimodalResult(null);
         setResult(response);
         setError('Your check-in was saved, but NUVYRA could not retain the original recordings. The numerical analysis may be present; please retry the recording upload from this check-in or contact support.');
         return;
@@ -281,6 +284,28 @@ export const CheckInResearchPage: React.FC = () => {
       <p className="text-sm font-semibold text-teal-100">Your check-in has been saved</p>
       <p className="mt-1 text-xs leading-5 text-slate-300">{sleepHours !== null ? 'You recorded ' + sleepHours + ' hours of sleep in this saved entry.' : 'Your reflections and selected context are now part of your saved history.'}{physical ? ' You also noted: ' + physical + '.' : ''}{observations.length ? ' Other observations: ' + observations.join(', ') + '.' : ''}</p>
       <p className="mt-2 text-[10px] text-slate-500">This reflects only the information saved in this check-in. NUVYRA will not label it your best or worst without a comparable saved history.</p>
+    </section>}
+    {result && multimodalResult && <section className="rounded-3xl border border-violet-400/25 bg-violet-400/5 p-5 sm:p-7">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <p className="text-[11px] uppercase tracking-[0.18em] text-violet-200">Experimental multimodal observations</p>
+          <h2 className="mt-1 text-lg font-semibold text-white">What NUVYRA measured</h2>
+        </div>
+        <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[10px] font-semibold text-emerald-200">Original recordings retained</span>
+      </div>
+      <p className="mt-2 text-xs leading-5 text-slate-300">Your original audio and video were saved to private storage. The measurements below are calculated from analysis copies. They are experimental, recording-dependent observations—not diagnoses, emotions, or validated clinical biomarkers.</p>
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+        <div className="rounded-2xl bg-slate-950/60 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">Audio capture quality</p><p className="mt-1 text-lg font-semibold text-white">{Number(multimodalResult.audio_quality_score).toFixed(1)}%</p></div>
+        <div className="rounded-2xl bg-slate-950/60 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">Video capture quality</p><p className="mt-1 text-lg font-semibold text-white">{Number(multimodalResult.video_quality_score).toFixed(1)}%</p></div>
+        <div className="rounded-2xl bg-slate-950/60 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">Measurements stored</p><p className="mt-1 text-lg font-semibold text-white">{multimodalResult.features?.length ?? 0}</p></div>
+      </div>
+      <div className="mt-4 grid grid-cols-1 gap-2 sm:grid-cols-2">
+        {(multimodalResult.features ?? []).map((feature: any) => <div key={feature.modality + ':' + feature.name} className="flex items-center justify-between gap-3 rounded-xl bg-slate-950/60 px-3 py-2">
+          <div className="min-w-0"><p className="truncate text-xs font-medium text-slate-200">{String(feature.name).replace(/^(audio|video)_/, '').replaceAll('_', ' ')}</p><p className="text-[10px] text-slate-500">{feature.modality === 'audio' ? 'Audio' : 'Video'} · {feature.pattern === 'baseline_building' ? 'Building personal reference' : feature.pattern === 'notable_personal_change' ? 'Different from prior observations' : 'Within observed personal range'}</p></div>
+          <p className="shrink-0 text-sm font-semibold tabular-nums text-white">{Number(feature.value).toFixed(3)}</p>
+        </div>)}
+      </div>
+      <p className="mt-4 text-[10px] leading-4 text-slate-500">{(multimodalResult.limitations ?? []).join(' ')}</p>
     </section>}
     {result && <section className="space-y-5">
       <div className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7">
