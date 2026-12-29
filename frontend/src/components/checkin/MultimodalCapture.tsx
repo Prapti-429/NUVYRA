@@ -264,7 +264,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
     try {
       const livePreview = previewStreamRef.current;
       if (livePreview) {
-        stream = new MediaStream(livePreview.getTracks().map(track => track.clone()));
+        stream = new MediaStream(livePreview.getTracks().filter(track => kind === 'audio' ? track.kind === 'audio' : track.kind === 'video').map(track => track.clone()));
       } else {
         stream = await navigator.mediaDevices.getUserMedia(kind === 'audio'
           ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }, video: false }
@@ -352,6 +352,9 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
       setQuality(result);
       onQualityReady?.(result);
       onReady(result.analysis_token);
+      stopTracks(previewStreamRef.current);
+      previewStreamRef.current = null;
+      setPreviewStream(null);
       setStatus('Both recordings passed. Review the measurements below, then save your check-in.');
     } catch (validationError: any) {
       const detail = validationError?.response?.data?.detail;
