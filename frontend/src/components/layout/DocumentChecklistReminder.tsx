@@ -39,7 +39,7 @@ export const DocumentChecklistReminder: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => { void load(); }, [load]);
+  useEffect(() => {\n    void load();\n    const refresh = () => { void load(); };\n    window.addEventListener('nuvyra:documents-updated', refresh);\n    return () => window.removeEventListener('nuvyra:documents-updated', refresh);\n  }, [load]);
 
   const act = async (item: ChecklistItem, action: string) => {
     setSaving(item.item_key);
@@ -80,7 +80,7 @@ export const DocumentChecklistReminder: React.FC = () => {
           {dueItems.map(item => <section key={item.item_key} className="rounded-xl border border-slate-700 bg-slate-900/70 p-4">
             <h3 className="font-semibold text-white">{item.title}</h3><p className="mt-1 text-xs leading-5 text-slate-400">{item.message}</p>
             <div className="mt-4 grid gap-2 sm:grid-cols-2">
-              <button type="button" disabled={saving === item.item_key} onClick={() => navigate('/past-history?upload=' + item.item_key)} className="rounded-lg bg-sky-400 px-3 py-2.5 text-xs font-semibold text-slate-950 disabled:opacity-50">Upload now</button>
+              <button type="button" disabled={saving === item.item_key} onClick={() => { setOpen(false); navigate('/past-history?upload=' + item.item_key); }} className="rounded-lg bg-sky-400 px-3 py-2.5 text-xs font-semibold text-slate-950 disabled:opacity-50">Upload now</button>
               <button type="button" disabled={saving === item.item_key} onClick={() => void act(item, 'snooze_10_days')} className="rounded-lg border border-slate-600 px-3 py-2.5 text-xs text-slate-200 disabled:opacity-50">Remind me in 10 days</button>
               <button type="button" disabled={saving === item.item_key} onClick={() => void act(item, 'later')} className="rounded-lg border border-slate-600 px-3 py-2.5 text-xs text-slate-200 disabled:opacity-50">I'll do it later (tomorrow)</button>
               <button type="button" disabled={saving === item.item_key} onClick={() => void act(item, 'not_available')} className="rounded-lg border border-slate-600 px-3 py-2.5 text-xs text-slate-300 disabled:opacity-50">I don't have this</button>
