@@ -31,6 +31,7 @@ async def _read_media(audio: UploadFile, video: UploadFile):
 @router.post("/quality-check", status_code=status.HTTP_200_OK)
 async def quality_check(
     audio: UploadFile = File(...),
+    audio_original: UploadFile = File(...),
     video: UploadFile = File(...),
     consent: bool = Form(...),
     current_user: User = Depends(get_current_user),
@@ -39,6 +40,9 @@ async def quality_check(
     if consent is not True:
         raise HTTPException(status_code=400, detail="Explicit consent is required before processing voice and face recordings.")
     a, v = await _read_media(audio, video)
+    original_audio = await audio_original.read()
+    if not original_audio or len(original_audio) > MAX_MEDIA_BYTES:
+        raise HTTPException(status_code=413, detail="Original audio must be non-empty and no larger than 40 MB.")
     result = analyze_multimodal(a, v)
     if not result["quality_passed"]:
         raise HTTPException(status_code=422, detail=result)
@@ -61,6 +65,7 @@ async def quality_check(
 async def attach_multimodal_features(
     check_in_id: UUID,
     audio: UploadFile = File(...),
+    audio_original: UploadFile = File(...),
     video: UploadFile = File(...),
     consent: bool = Form(...),
     db: Session = Depends(get_db),
