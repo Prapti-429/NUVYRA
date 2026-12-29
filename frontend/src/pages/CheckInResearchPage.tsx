@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { aiService, AIAnalysisResponse } from '../services/aiService';
 import { InfoButton } from '../components/common/InfoButton';
@@ -56,6 +56,16 @@ export const CheckInResearchPage: React.FC = () => {
   const [deletingMedia, setDeletingMedia] = useState(false);
   const [multimodalToken, setMultimodalToken] = useState<string | null>(null);
   const [multimodalQuality, setMultimodalQuality] = useState<any>(null);
+  const [baselineCount, setBaselineCount] = useState(0);
+  const [baselineLoading, setBaselineLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    aiService.history(90).then(history => {
+      if (active) setBaselineCount(Number(history?.baseline_observations ?? history?.items?.length ?? 0));
+    }).catch(() => undefined).finally(() => { if (active) setBaselineLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   const physicalLabels = PHYSICAL[language] || PHYSICAL.English;
   const observationLabels = OBS[language] || OBS.English;
@@ -110,6 +120,7 @@ export const CheckInResearchPage: React.FC = () => {
         multimodal_quality_token: multimodalToken
       });
       setResult(response);
+      setBaselineCount(Number(response.baseline_observations ?? baselineCount + 1));
     } catch (e: any) {
       if (e?.status === 401) navigate('/login');
       else setError(e?.message || 'NUVYRA could not save this check-in. Please review your answers and try again.');
@@ -149,6 +160,11 @@ export const CheckInResearchPage: React.FC = () => {
       <div className="mt-3 flex flex-wrap gap-2"><span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-[10px] text-slate-300">Voice quality ≥ 80%</span><span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-[10px] text-slate-300">Video quality ≥ 80%</span><span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-[10px] text-slate-300">Research-only measurements</span></div>
     </section>
 
+    <section className="rounded-2xl border border-teal-400/20 bg-teal-400/5 px-4 py-4 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-teal-100">Calibrating your personal baseline</p><p className="mt-1 text-xs text-slate-400">{baselineCount >= 5 ? 'Your initial five-check-in calibration is complete. Keep logging to build a richer history.' : 'Each saved check-in adds another point to your personal reference. There is no need to rush.'}</p></div><strong className="text-sm tabular-nums text-teal-200">{baselineLoading ? 'Loading…' : baselineCount >= 5 ? 'Baseline ready' : 'Day ' + (baselineCount + 1) + ' of 5'}</strong></div>
+      <div className="mt-3 grid grid-cols-5 gap-2" aria-label={baselineCount + ' of 5 baseline check-ins saved">{[1,2,3,4,5].map(day => <div key={day} className={'h-2 rounded-full ' + (day <= baselineCount ? 'bg-teal-300' : 'bg-slate-700')} />)}</div>
+      <p className="mt-2 text-[10px] text-slate-500">{Math.min(baselineCount, 5)} of 5 initial check-ins saved · This is a product calibration milestone, not a clinical validation threshold.</p>
+    </section>
     {error && <div role="alert" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">{error}</div>}
 
     {step === 1 && !result && <section className="space-y-5">
@@ -249,6 +265,11 @@ export const CheckInResearchPage: React.FC = () => {
       <div className="grid sm:grid-cols-2 gap-3"><button type="button" onClick={() => setStep(1)} className="rounded-2xl border border-slate-700 py-3 text-sm font-semibold text-slate-200">Back to edit</button><button type="button" disabled={loading || !multimodalToken} onClick={analyze} className="rounded-2xl bg-gradient-to-r from-sky-400 to-teal-300 py-3 text-sm font-semibold text-slate-950 disabled:opacity-50">{loading ? 'Processing approved measurements…' : multimodalToken ? 'Save check-in' : 'Complete both recording quality checks first'}</button></div>
     </section>}
 
+    {result && <section className="rounded-2xl border border-teal-400/25 bg-teal-400/5 p-4">
+      <p className="text-sm font-semibold text-teal-100">Your check-in has been saved</p>
+      <p className="mt-1 text-xs leading-5 text-slate-300">{sleepHours !== null ? 'You recorded ' + sleepHours + ' hours of sleep in this saved entry.' : 'Your reflections and selected context are now part of your saved history.'}{physical ? ' You also noted: ' + physical + '.' : ''}{observations.length ? ' Other observations: ' + observations.join(', ') + '.' : ''}</p>
+      <p className="mt-2 text-[10px] text-slate-500">This reflects only the information saved in this check-in. NUVYRA will not label it your best or worst without a comparable saved history.</p>
+    </section>}
     {result && <section className="space-y-5">
       <div className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7">
         <h3 className="font-semibold text-white">What you shared today</h3>
