@@ -418,7 +418,19 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-sky-300">Multimodal research · required consent for voice and face processing</p>
         <h3 className="mt-2 text-xl font-semibold text-white">A short guided recording</h3>
-        <p className="mt-2 text-sm leading-6 text-slate-300">Two short recordings help NUVYRA measure voice acoustics and visible facial movement over time. They are experimental signal measurements, not a diagnosis.</p>
+        <p className="mt-2 text-sm leading-6 text-slate-300">Two short recordings let NUVYRA calculate experimental voice-acoustic and visible-movement descriptors. These are not diagnoses and are kept separate from what you report about yourself.</p>
+      </div>
+
+      <div className="rounded-2xl border border-emerald-400/25 bg-emerald-400/5 p-4" role="status" aria-live="polite">
+        <div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-emerald-300/30 bg-emerald-300/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">Privacy status · Guided check-in</span><span className="text-[10px] text-emerald-100">Consent required</span></div>
+        <p className="mt-2 text-sm font-semibold text-white">Temporary media processing · numerical descriptors may be saved</p>
+        <ul className="mt-2 space-y-1 text-xs leading-5 text-slate-300">
+          <li>• Voice and video are sent to NUVYRA's authenticated service only after you consent.</li>
+          <li>• Raw recordings are not intentionally retained by this guided check-in workflow.</li>
+          <li>• Approved numerical descriptors and capture-quality metadata can be saved with this check-in.</li>
+          <li>• Video processing may use a short-lived temporary file; cleanup is attempted after processing. An abrupt server interruption can prevent cleanup.</li>
+        </ul>
+        <p className="mt-2 text-[10px] leading-4 text-slate-400">This disclosure applies only to the guided check-in. Files uploaded separately through the general Files area have different storage and retention behaviour.</p>
       </div>
 
       <div className="rounded-2xl border border-slate-700 bg-slate-900/70 p-4 space-y-2">
@@ -449,7 +461,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
             className="mt-1 accent-sky-400"
           />
           <span className="text-xs leading-5 text-slate-300">
-            I agree to NUVYRA processing these voice and face recordings to calculate experimental signal measurements. The recordings are sent to the authenticated service for temporary processing; this check-in workflow does not intentionally retain raw recordings. Approved numerical features and quality metadata may be saved with this check-in. I can withdraw consent before submission and delete saved modality measurements from the relevant check-in.
+            I agree to NUVYRA processing these voice and face recordings to calculate experimental signal measurements. The recordings are sent to the authenticated service for temporary processing. Raw recordings are not intentionally retained by this guided check-in, although a temporary video-processing file may remain if the server stops unexpectedly. Approved numerical descriptors and quality metadata may be saved with this check-in. I can withdraw consent before submission and delete saved modality measurements from the relevant check-in.
           </span>
         </label>
         <button
