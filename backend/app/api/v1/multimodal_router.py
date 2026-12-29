@@ -166,7 +166,7 @@ async def attach_multimodal_features(
             pattern_labels[modality] = "baseline_building"
     metadata = dict(check_in.extra_metadata or {})
     metadata["multimodal_capture"] = {
-        "consent_recorded": True, "raw_media_retained": False,
+        "consent_recorded": True, "raw_media_retained": True, "retention_policy": "until_user_deletes", "consent_version": CONSENT_VERSION,
         "audio_quality_score": result["audio"]["quality_score"],
         "video_quality_score": result["video"]["quality_score"],
         "quality_threshold": QUALITY_THRESHOLD, "feature_count": len(now_features),
@@ -179,8 +179,22 @@ async def attach_multimodal_features(
         score_metadata = dict(score_row.model_metadata or {})
         score_metadata["multimodal_research"] = metadata["multimodal_capture"]
         score_row.model_metadata = score_metadata
+    metadata = dict(check_in.extra_metadata or {})
+    metadata["multimodal_capture"] = {
+        **dict(metadata.get("multimodal_capture") or {}),
+        "consent_recorded": True, "consent_version": CONSENT_VERSION,
+        "raw_media_retained": True, "retention_policy": "until_user_deletes",
+        "storage": "private_object_storage", "audio": stored["audio"], "video": stored["video"],
+    }
+    check_in.extra_metadata = metadata
     db.commit()
-    return {"check_in_id": str(check_in_id), "quality_passed": True,
+    for old_path in old_paths:
+        if old_path not in {stored["audio"]["storage_path"], stored["video"]["storage_path"]}:
+            try:
+                delete_original_recording(old_path)
+            except Exception:
+                pass
+    return {"check_in_id": str(check_in_id), "quality_passed": True, "raw_media_retained": True,
             "audio_quality_score": result["audio"]["quality_score"],
             "video_quality_score": result["video"]["quality_score"],
             "features": now_features, "pattern_classification": pattern_labels,
