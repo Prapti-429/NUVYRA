@@ -335,12 +335,6 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, la
     }
   };
 
-  const stop = () => {
-    if (recordingTimerRef.current !== null) { window.clearTimeout(recordingTimerRef.current); recordingTimerRef.current = null; }
-    recorders.current.forEach(media => { if (media.state === 'recording') media.stop(); });
-    setStatus('Preparing both synchronized recordings…');
-  };
-
   const validate = async () => {
     if (!consent || !audioFile || !videoFile || recording || checking) return;
     setChecking(true);
@@ -503,7 +497,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, la
         <blockquote className="rounded-xl border border-slate-700 bg-slate-950/70 p-4 text-sm leading-6 text-slate-100">“{(DAY_INTROS[language] || DAY_INTROS.English).replace('{day}', new Intl.DateTimeFormat(LOCALES[language] || 'en-IN', { weekday: 'long' }).format(new Date()))} {PROMPTS[language] || PROMPTS.English}”</blockquote>
         <p className="text-xs text-slate-300">{audioFile && videoFile ? 'Both recordings prepared' : 'Both recordings are required; they are captured in one synchronized session.'}</p>
         {recording === 'both'
-          ? <button type="button" onClick={stop} className="w-full rounded-xl border border-rose-400/40 bg-rose-500/20 py-3 text-sm font-semibold text-rose-100">Stop capture</button>
+          ? <div className="rounded-xl border border-sky-400/25 bg-sky-400/5 p-3 text-center text-sm text-sky-100" role="status" aria-live="polite">Recording in progress · this capture will stop automatically at 12 seconds.</div>
           : <button type="button" disabled={!canRecord} onClick={start} className="w-full rounded-xl bg-sky-400 py-3 text-sm font-semibold text-slate-950 disabled:opacity-40">{requestingPermissions ? 'Preparing devices…' : 'Start 12-second synchronized capture'}</button>}
         <p className="text-[10px] leading-4 text-slate-500">The live microphone bar shows relative input activity only. Face framing guidance is a positioning aid; face landmarks are calculated by the server after recording, not simulated on this preview.</p>
       </div>
