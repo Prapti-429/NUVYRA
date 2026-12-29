@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { aiService, AIHistoryPoint } from '../services/aiService';
 import { useLanguage, AppLanguage } from '../contexts/LanguageContext';
 
@@ -63,7 +64,7 @@ export const ReportsPage:React.FC=()=>{
  const download=()=>{setDownloading(report.key);setError(null);try{if(!points.length)throw new Error(t.empty);triggerDownload(buildCsv(report.title,points,language,baselineReady),report.fileName)}catch(e:any){setError(e?.message||t.error)}finally{window.setTimeout(()=>setDownloading(null),400)}};
  return <div className="space-y-7 max-w-6xl">
   <style>{'@media (prefers-reduced-motion: reduce){.nuvyra-report-line{animation:none!important;stroke-dashoffset:0!important}.nuvyra-report-card{animation:none!important}} .nuvyra-report-line{stroke-dasharray:1;stroke-dashoffset:1;animation:nuvyraDraw 1.4s ease-out forwards} @keyframes nuvyraDraw{to{stroke-dashoffset:0}} .nuvyra-report-card{animation:nuvyraRise .45s ease-out both} @keyframes nuvyraRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}'}</style>
-  <header className="nuvyra-report-card"><p className="text-[11px] uppercase tracking-[0.18em] text-sky-400">NUVYRA · Longitudinal view</p><h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-2">{t.title}</h1><p className="text-slate-400 text-sm mt-2 max-w-3xl leading-6">{t.subtitle}</p><div className="mt-4"><a href="/visit-prep" className="inline-flex rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/15">Prepare for a visit →</a></div></header>
+  <header className="nuvyra-report-card"><p className="text-[11px] uppercase tracking-[0.18em] text-sky-400">NUVYRA · Longitudinal view</p><h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-white mt-2">{t.title}</h1><p className="text-slate-400 text-sm mt-2 max-w-3xl leading-6">{t.subtitle}</p><div className="mt-4"><Link to="/visit-prep" className="inline-flex rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs font-semibold text-emerald-200 hover:bg-emerald-500/15">Prepare for a visit →</Link></div></header>
   {error&&<div role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">{error}</div>}
   <div className="flex flex-wrap items-center gap-2 border-b border-slate-800 pb-3">
    <span className="text-xs text-slate-500 mr-1">{t.select}</span>
