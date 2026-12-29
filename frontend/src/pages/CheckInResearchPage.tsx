@@ -24,6 +24,25 @@ const OBS: Record<AppLanguage, string[]> = {
   Telugu: ['గొంతులో ఒత్తిడి', 'కండరాల బిగుతు', 'వణుకు అనుభూతి', 'మనసు మబ్బుగా ఉండటం', 'నిద్రలో మార్పు'],
   Tamil: ['குரல் சிரமம்', 'தசை இறுக்கம்', 'நடுக்கம் போன்ற உணர்வு', 'மனத் தெளிவின்மை', 'தூக்கத்தில் இடையூறு']
 };
+const FEATURE_EXPLANATIONS: Record<string, string> = {
+  audio_pitch_median_hz: "Median estimated voice fundamental frequency across voiced frames. It can vary with language, speaking style, emotion, and microphone conditions; it is not a health diagnosis.",
+  audio_pitch_variation_cv: "Relative variation in estimated pitch across voiced frames. Short recordings and ordinary speech variation can affect it.",
+  audio_snr_estimate_db: "Estimated separation between active speech and the recording's background level. It describes recording conditions, not a person's health.",
+  audio_speech_activity: "Share of analyzed audio frames classified as active speech. It is not a measure of fluency or cognition.",
+  audio_spectral_centroid_hz: "A frequency-weighted summary of the voice spectrum, sometimes described as spectral brightness. It is sensitive to the microphone and room.",
+  audio_spectral_rolloff_85_hz: "Frequency below which 85% of the measured spectral energy falls. It is an acoustic descriptor, not a clinical marker.",
+  video_face_visible_fraction: "Share of sampled frames in which the face landmark model detected a visible face.",
+  video_face_area_ratio: "Estimated face area relative to the video frame. Camera distance and framing affect this value.",
+  video_face_center_error: "How far the detected face center is from the frame center, normalized to the image dimensions.",
+  video_mean_luminance: "Average brightness of sampled face-region pixels. Lighting and exposure strongly affect it.",
+  video_laplacian_sharpness: "Image sharpness proxy calculated from local pixel gradients; motion blur and camera focus affect it.",
+  video_frame_stability: "Frame-to-frame variation proxy. It can reflect camera movement as well as natural head movement.",
+  video_eye_opening_ratio_mean: "Average eye-opening geometry ratio from detected facial landmarks. It is not an eye-health or fatigue assessment.",
+  video_head_displacement_mean: "Average normalized change in detected facial landmark position across sampled frames.",
+  video_facial_landmark_frames: "Number of sampled video frames in which the face landmark model returned usable landmarks."
+};
+const describeFeature = (name: string) => FEATURE_EXPLANATIONS[name] || "Experimental numerical descriptor computed from the recording. Its meaning depends on the signal-processing method and recording conditions; it is not a diagnostic finding.";
+
 const PHYSICAL_INDEX: Record<string, number> = {
   Comfortable: 1, 'Muscle stiffness': 2, 'Tremor sensation': 3,
   'Physical weakness': 4, 'Pain/discomfort': 5, 'Shortness of breath': 6, Other: 7
@@ -238,7 +257,7 @@ export const CheckInResearchPage: React.FC = () => {
         
         {multimodalQuality?.quality_passed && <div className="rounded-2xl border border-teal-400/30 bg-teal-400/5 p-4 space-y-4">
           <div>
-            <h3 className="text-sm font-semibold text-white">2. Recording measurements included in this check-in</h3>
+            <div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-white">2. Experimental signal descriptors</h3><span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[9px] font-semibold uppercase tracking-wider text-amber-100">Beta · Non-Diagnostic</span></div>
             <p className="mt-1 text-xs leading-5 text-slate-400">These values were extracted by the server from the recordings you just submitted for quality review. They are experimental signal descriptors, not diagnoses. Raw recordings are not displayed or retained by this workflow.</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
@@ -251,7 +270,7 @@ export const CheckInResearchPage: React.FC = () => {
             return <div key={modality} className="rounded-xl border border-slate-700 bg-slate-950/60 p-3">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-200">{modality === 'audio' ? 'Voice / acoustic features' : 'Face / visual features'}</h4>
               <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {features.map(([name, value]) => <div key={name} className="flex items-start justify-between gap-3 border-b border-slate-800/70 py-2"><span className="text-xs text-slate-400">{name.replace(/^(audio|video)_/, '').replace(/_/g, ' ')}</span><span className="shrink-0 text-xs font-medium tabular-nums text-white">{value.toFixed(4)}</span></div>)}
+                {features.map(([name, value]) => <div key={name} className="flex items-start justify-between gap-3 border-b border-slate-800/70 py-2"><span className="text-xs text-slate-300"><span className="block capitalize">{name.replace(/^(audio|video)_/, '').replace(/_/g, ' ')}</span><span className="mt-1 block text-[10px] leading-4 text-slate-500">{describeFeature(name)}</span></span><span className="shrink-0 text-xs font-medium tabular-nums text-white">{value.toFixed(4)}</span></div>)}
               </div>
               {features.length === 0 && <p className="mt-2 text-xs text-slate-500">No numeric features were available for this recording.</p>}
             </div>;
