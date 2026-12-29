@@ -2,11 +2,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import { aiService } from '../../services/aiService';
 
 type Props = {
+  language?: string;
   onReady: (token: string | null) => void;
   onQualityReady?: (result: any | null) => void;
 };
 
-type CaptureKind = 'audio' | 'video';
+type CaptureKind = 'both';
 
 function stopTracks(stream: MediaStream | null) {
   stream?.getTracks().forEach(track => track.stop());
@@ -115,7 +116,7 @@ function supportedMimeType(kind: CaptureKind): string | undefined {
   return candidates.find(candidate => MediaRecorder.isTypeSupported(candidate));
 }
 
-export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) => {
+export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, language = 'English' }) => {
   const [consent, setConsent] = useState(false);
   const [audioPermission, setAudioPermission] = useState(false);
   const [videoPermission, setVideoPermission] = useState(false);
@@ -134,8 +135,9 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
   const audioContextRef = useRef<AudioContext | null>(null);
   const meterFrameRef = useRef<number | null>(null);
   const meterLastUpdateRef = useRef(0);
-  const recorder = useRef<MediaRecorder | null>(null);
-  const chunks = useRef<Blob[]>([]);
+  const recorders = useRef<MediaRecorder[]>([]);
+  const chunks = useRef<{ audio: Blob[]; video: Blob[] }>({ audio: [], video: [] });
+  const recordingTimerRef = useRef<number | null>(null);
   const streamRef = useRef<MediaStream | null>(null);
   const mounted = useRef(true);
   const consentRef = useRef(false);
@@ -144,10 +146,9 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
     mounted.current = true;
     return () => {
       mounted.current = false;
-      if (recorder.current && recorder.current.state !== 'inactive') {
-        recorder.current.onstop = null;
-        recorder.current.stop();
-      }
+      if (recordingTimerRef.current !== null) window.clearTimeout(recordingTimerRef.current);
+      recorders.current.forEach(media => { if (media.state !== 'inactive') { media.onstop = null; media.stop(); } });
+      recorders.current = [];
       stopTracks(streamRef.current);
       streamRef.current = null;
       stopTracks(previewStreamRef.current);
@@ -240,103 +241,86 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
     }
   };
 
-  const start = async (kind: CaptureKind) => {
-    if (!consent) {
-      setError('Please accept the recording consent first.');
+  const start = async () => {
+    if (!consent || !audioPermission || !videoPermission || !previewStreamRef.current) {
+      setError('Please accept consent and enable both camera and microphone before recording.');
       return;
     }
-    if (kind === 'audio' && !audioPermission) {
-      setError('Enable microphone access first using the permission button above.');
+    if (typeof MediaRecorder === 'undefined') {
+      setError('This browser does not support synchronized audio/video recording. Please update your browser.');
       return;
     }
-    if (kind === 'video' && !videoPermission) {
-      setError('Enable camera access first using the permission button above.');
+    setError(''); setStatus(''); clearApproval(); setAudioFile(null); setVideoFile(null);
+    chunks.current = { audio: [], video: [] };
+    const livePreview = previewStreamRef.current;
+    const audioTrack = livePreview.getAudioTracks()[0]?.clone();
+    const videoTrack = livePreview.getVideoTracks()[0]?.clone();
+    if (!audioTrack || !videoTrack) {
+      audioTrack?.stop(); videoTrack?.stop();
+      setError('Both a working microphone and front camera are required. Please enable both and retry.');
       return;
     }
-    if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
-      setError(describeMediaError(new Error('Recording is unavailable'), kind));
-      return;
-    }
-
-    setError('');
-    setStatus('');
-    clearApproval();
-    if (kind === 'audio') setAudioFile(null);
-    else setVideoFile(null);
-
-    let stream: MediaStream | null = null;
+    const combined = new MediaStream([audioTrack, videoTrack]);
+    streamRef.current = combined;
     try {
-      const livePreview = previewStreamRef.current;
-      if (livePreview) {
-        stream = new MediaStream(livePreview.getTracks().filter(track => kind === 'audio' ? track.kind === 'audio' : track.kind === 'video').map(track => track.clone()));
-      } else {
-        stream = await navigator.mediaDevices.getUserMedia(kind === 'audio'
-          ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }, video: false }
-          : { video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } }, audio: false });
-      }
-      streamRef.current = stream;
-
-      const mimeType = supportedMimeType(kind);
-      const media = mimeType
-        ? new MediaRecorder(stream, { mimeType })
-        : new MediaRecorder(stream);
-      chunks.current = [];
-
-      media.ondataavailable = event => {
-        if (event.data && event.data.size > 0) chunks.current.push(event.data);
-      };
-      media.onerror = () => {
-        stopTracks(stream);
-        streamRef.current = null;
-        recorder.current = null;
-        if (mounted.current) {
-          setRecording(null);
-          setError('The browser encountered a recording error. Please check device access and record again.');
-        }
-      };
-      media.onstop = async () => {
+      const audioMime = supportedMimeType('audio');
+      const videoMime = supportedMimeType('video');
+      const audioRecorder = audioMime ? new MediaRecorder(new MediaStream([audioTrack]), { mimeType: audioMime }) : new MediaRecorder(new MediaStream([audioTrack]));
+      const videoRecorder = videoMime ? new MediaRecorder(new MediaStream([videoTrack]), { mimeType: videoMime }) : new MediaRecorder(new MediaStream([videoTrack]));
+      let completed = 0;
+      const finishOne = async (kind: 'audio' | 'video', recorderInstance: MediaRecorder) => {
         try {
           if (!consentRef.current) return;
-          const raw = new Blob(chunks.current, { type: media.mimeType || (kind === 'audio' ? 'audio/webm' : 'video/webm') });
-          if (!raw.size) throw new Error('No recording data was captured. Please try again and keep the recording running for a few seconds.');
-
+          const raw = new Blob(chunks.current[kind], { type: recorderInstance.mimeType || (kind === 'audio' ? 'audio/webm' : 'video/webm') });
+          if (!raw.size) throw new Error(kind === 'audio' ? 'No microphone audio was captured.' : 'No camera video was captured.');
           if (kind === 'audio') {
             const wav = await toWav(raw);
-            if (!consentRef.current) return;
-            if (!wav.size) throw new Error('The microphone recording could not be prepared. Please record again.');
-            if (mounted.current) setAudioFile(new File([wav], 'nuvyra-voice.wav', { type: 'audio/wav' }));
-          } else {
-            if (mounted.current) setVideoFile(new File([raw], 'nuvyra-face.webm', { type: raw.type || 'video/webm' }));
+            if (!wav.size) throw new Error('The voice recording could not be prepared. Please repeat the check-in.');
+            if (mounted.current && consentRef.current) setAudioFile(new File([wav], 'nuvyra-voice.wav', { type: 'audio/wav' }));
+          } else if (mounted.current && consentRef.current) {
+            setVideoFile(new File([raw], 'nuvyra-face.webm', { type: raw.type || 'video/webm' }));
           }
-          if (mounted.current) setStatus(kind === 'audio' ? 'Voice recording is ready for the quality check.' : 'Face video is ready for the quality check.');
-        } catch (recordingError) {
-          if (mounted.current) setError(recordingError instanceof Error ? recordingError.message : 'The recording could not be prepared. Please record again.');
+        } catch (captureError) {
+          if (mounted.current) setError(captureError instanceof Error ? captureError.message : 'The recording could not be prepared. Please repeat the check-in.');
         } finally {
-          stopTracks(stream);
-          if (streamRef.current === stream) streamRef.current = null;
-          recorder.current = null;
-          if (mounted.current) setRecording(null);
+          completed += 1;
+          if (completed === 2) {
+            stopTracks(combined);
+            if (streamRef.current === combined) streamRef.current = null;
+            recorders.current = [];
+            if (mounted.current) { setRecording(null); setStatus('The synchronized 12-second recording is ready for quality and report-confidence checks.'); }
+          }
         }
       };
-
-      recorder.current = media;
-      media.start(250);
-      setRecording(kind);
-      setStatus(kind === 'audio' ? 'Recording voice… Select Stop when you have finished speaking.' : 'Recording face video… Select Stop when you have finished.');
-    } catch (recordingError) {
-      stopTracks(stream);
-      streamRef.current = null;
-      recorder.current = null;
-      setRecording(null);
-      setError(describeMediaError(recordingError, kind));
+      audioRecorder.ondataavailable = event => { if (event.data?.size) chunks.current.audio.push(event.data); };
+      videoRecorder.ondataavailable = event => { if (event.data?.size) chunks.current.video.push(event.data); };
+      audioRecorder.onerror = videoRecorder.onerror = () => {
+        recorders.current.forEach(item => { if (item.state !== 'inactive') item.stop(); });
+        stopTracks(combined);
+        if (mounted.current) { setRecording(null); setError('The browser encountered a recording error. Please repeat the synchronized capture.'); }
+      };
+      audioRecorder.onstop = () => { void finishOne('audio', audioRecorder); };
+      videoRecorder.onstop = () => { void finishOne('video', videoRecorder); };
+      recorders.current = [audioRecorder, videoRecorder];
+      setRecording('both');
+      setStatus('Recording voice and front-camera video together… Read the prompt naturally for 12 seconds.');
+      audioRecorder.start(200);
+      videoRecorder.start(200);
+      recordingTimerRef.current = window.setTimeout(() => {
+        recorders.current.forEach(item => { if (item.state === 'recording') item.stop(); });
+        recordingTimerRef.current = null;
+        if (mounted.current) setStatus('12 seconds complete. Preparing both synchronized recordings…');
+      }, 12000);
+    } catch (captureError) {
+      stopTracks(combined); streamRef.current = null; recorders.current = []; setRecording(null);
+      setError(describeMediaError(captureError));
     }
   };
 
   const stop = () => {
-    if (recorder.current?.state === 'recording') {
-      recorder.current.stop();
-      setStatus('Preparing your recording…');
-    }
+    if (recordingTimerRef.current !== null) { window.clearTimeout(recordingTimerRef.current); recordingTimerRef.current = null; }
+    recorders.current.forEach(media => { if (media.state === 'recording') media.stop(); });
+    setStatus('Preparing both synchronized recordings…');
   };
 
   const validate = async () => {
@@ -349,13 +333,15 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
       const result = await aiService.validateMultimodal(audioFile, videoFile);
       const audioScore = Number(result?.audio?.quality_score);
       const videoScore = Number(result?.video?.quality_score);
-      if (!result?.quality_passed || !result?.analysis_token || !Number.isFinite(audioScore) || !Number.isFinite(videoScore) || audioScore < 80 || videoScore < 80) {
+      const reportConfidence = Number(result?.report_confidence?.score);
+      if (!result?.accepted || !result?.quality_passed || !result?.analysis_token || !Number.isFinite(audioScore) || !Number.isFinite(videoScore) || audioScore < 80 || videoScore < 80 || !Number.isFinite(reportConfidence) || reportConfidence < 50) {
         setQuality(result);
         throw new Error('Both recordings must independently reach at least 80%. Please review the scores and record the failed modality again.');
       }
       setQuality(result);
       onQualityReady?.(result);
       onReady(result.analysis_token);
+      setAudioFile(null); setVideoFile(null); chunks.current = { audio: [], video: [] };
       stopTracks(previewStreamRef.current);
       previewStreamRef.current = null;
       setPreviewStream(null);
@@ -363,6 +349,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
     } catch (validationError: any) {
       const detail = validationError?.response?.data?.detail;
       const failedResult = detail && (detail.audio || detail.video) ? detail : null;
+      setAudioFile(null); setVideoFile(null); chunks.current = { audio: [], video: [] };
       if (failedResult) {
         setQuality(failedResult);
         onQualityReady?.(null);
@@ -389,15 +376,17 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
 
   const withdrawConsent = () => {
     consentRef.current = false;
-    if (recorder.current && recorder.current.state !== 'inactive') recorder.current.stop();
+    if (recordingTimerRef.current !== null) window.clearTimeout(recordingTimerRef.current);
+    recorders.current.forEach(media => { if (media.state !== 'inactive') media.stop(); });
+    recorders.current = [];
     stopTracks(streamRef.current);
     streamRef.current = null;
     stopTracks(previewStreamRef.current);
     previewStreamRef.current = null;
     setPreviewStream(null);
     setAudioLevel(0);
-    recorder.current = null;
-    chunks.current = [];
+    recorders.current = [];
+    chunks.current = { audio: [], video: [] };
     setConsent(false);
     setAudioPermission(false);
     setVideoPermission(false);
@@ -410,8 +399,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
   };
 
   const permissionGranted = audioPermission && videoPermission;
-  const canRecordAudio = consent && audioPermission && !recording && !checking && !requestingPermissions;
-  const canRecordVideo = consent && videoPermission && !recording && !checking && !requestingPermissions;
+  const canRecord = consent && audioPermission && videoPermission && !recording && !checking && !requestingPermissions;
 
   return (
     <section className="rounded-3xl border border-sky-400/25 bg-[#0d1929] p-5 sm:p-7 space-y-5">
@@ -461,7 +449,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
             className="mt-1 accent-sky-400"
           />
           <span className="text-xs leading-5 text-slate-300">
-            I agree to NUVYRA processing these voice and face recordings to calculate experimental signal measurements. The recordings are sent to the authenticated service for temporary processing. Raw recordings are not intentionally retained by this guided check-in, although a temporary video-processing file may remain if the server stops unexpectedly. Approved numerical descriptors and quality metadata may be saved with this check-in. I can withdraw consent before submission and delete saved modality measurements from the relevant check-in.
+            I agree to NUVYRA processing these voice and face recordings to calculate experimental signal measurements. The recordings are sent to the authenticated service for temporary processing. Raw audio and video are not stored in the database or object storage. Audio is processed in memory; video decoding uses a short-lived temporary staging file that is deleted in a cleanup step. An abrupt server interruption can interrupt that cleanup. Approved numerical descriptors and quality metadata may be saved with this check-in. I can withdraw consent before submission and delete saved modality measurements from the relevant check-in.
           </span>
         </label>
         <button
@@ -494,30 +482,16 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
         </div>
       </div>}
 
-      <div className="grid sm:grid-cols-2 gap-3">
-        <div className="rounded-2xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">
-          <div className="text-2xl">🎙️</div>
-          <h4 className="font-semibold text-white">1. Voice · about 20 seconds</h4>
-          <p className="text-xs leading-5 text-slate-400">Read naturally: “Today I am taking a moment to check in. I will describe how my day has been, what I have been doing, and anything I have noticed.” Then speak freely for a few seconds.</p>
-          <p className="text-xs text-slate-300">{audioFile ? 'Recording prepared' : 'No voice recording yet'}</p>
-          {recording === 'audio'
-            ? <button type="button" onClick={stop} className="w-full rounded-xl bg-rose-500/20 border border-rose-400/40 py-2 text-sm text-rose-200">Stop voice recording</button>
-            : <button type="button" disabled={!canRecordAudio} onClick={() => start('audio')} className="w-full rounded-xl bg-sky-400 py-2.5 text-sm font-semibold text-slate-950 disabled:opacity-40">{audioFile ? 'Record voice again' : 'Start voice recording'}</button>}
-          {audioFile && <button type="button" onClick={() => redo('audio')} className="text-xs text-sky-300 underline">Discard and redo voice</button>}
-        </div>
-
-        <div className="rounded-2xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">
-          <div className="text-2xl">📷</div>
-          <h4 className="font-semibold text-white">2. Face video · about 12 seconds</h4>
-          <p className="text-xs leading-5 text-slate-400">Look toward the camera naturally. Keep your head comfortably still for a few seconds, then slowly look a little left and right. Do not exaggerate movements.</p>
-          <p className="text-xs text-slate-300">{videoFile ? 'Video prepared' : 'No video recording yet'}</p>
-          {recording === 'video'
-            ? <button type="button" onClick={stop} className="w-full rounded-xl bg-rose-500/20 border border-rose-400/40 py-2 text-sm text-rose-200">Stop video recording</button>
-            : <button type="button" disabled={!canRecordVideo} onClick={() => start('video')} className="w-full rounded-xl bg-sky-400 py-2.5 text-sm font-semibold text-slate-950 disabled:opacity-40">{videoFile ? 'Record video again' : 'Start video recording'}</button>}
-          {videoFile && <button type="button" onClick={() => redo('video')} className="text-xs text-sky-300 underline">Discard and redo video</button>}
-        </div>
+      <div className="rounded-2xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">
+        <div className="flex items-center justify-between gap-3"><h4 className="font-semibold text-white">Synchronized capture · 12 seconds</h4><span className="text-xs text-teal-200">{recording ? 'Recording both' : 'Voice + camera required'}</span></div>
+        <p className="text-xs leading-5 text-slate-400">Read this prompt naturally while looking toward the camera. The microphone and front camera start together and stop automatically after 12 seconds.</p>
+        <blockquote className="rounded-xl border border-slate-700 bg-slate-950/70 p-4 text-sm leading-6 text-slate-100">“Today is {new Intl.DateTimeFormat({"English":"en-IN","Hindi":"hi-IN","Marathi":"mr-IN","Bengali":"bn-IN","Tamil":"ta-IN","Telugu":"te-IN"}[language] || 'en-IN', { weekday: 'long' })}. ${promptMap[language] || promptMap.English}”</blockquote>
+        <p className="text-xs text-slate-300">{audioFile && videoFile ? 'Both recordings prepared' : 'Both recordings are required; they are captured in one synchronized session.'}</p>
+        {recording === 'both'
+          ? <button type="button" onClick={stop} className="w-full rounded-xl border border-rose-400/40 bg-rose-500/20 py-3 text-sm font-semibold text-rose-100">Stop capture</button>
+          : <button type="button" disabled={!canRecord} onClick={start} className="w-full rounded-xl bg-sky-400 py-3 text-sm font-semibold text-slate-950 disabled:opacity-40">{requestingPermissions ? 'Preparing devices…' : 'Start 12-second synchronized capture'}</button>}
+        <p className="text-[10px] leading-4 text-slate-500">The live microphone bar shows relative input activity only. Face framing guidance is a positioning aid; face landmarks are calculated by the server after recording, not simulated on this preview.</p>
       </div>
-
       <div className="flex flex-wrap items-center gap-3">
         <button
           type="button"
@@ -527,12 +501,14 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
         >
           {checking ? 'Checking recording quality…' : 'Check both recordings'}
         </button>
-        {quality?.quality_passed && <span className="text-sm text-emerald-300">Both recordings passed · Audio {quality.audio.quality_score}% · Video {quality.video.quality_score}%</span>}
+        {quality?.accepted && <span className="text-sm text-emerald-300">Accepted · Audio {quality.audio.quality_score}% · Video {quality.video.quality_score}% · Signal report confidence {quality.report_confidence?.score}%</span>}
       </div>
 
       {status && <p className="text-xs text-sky-200" aria-live="polite">{status}</p>}
 
       {quality && (
+        <div className="space-y-3">
+          <div className={'rounded-xl border p-3 ' + (quality.report_confidence?.score >= 50 ? 'border-emerald-400/30 bg-emerald-400/5' : 'border-amber-400/30 bg-amber-400/5')}><p className="text-sm font-semibold text-white">Signal report confidence: {quality.report_confidence?.score ?? '—'}%</p><p className="mt-1 text-xs text-slate-400">Minimum acceptance: 50%. This is an uncalibrated signal-usability estimate based on feature coverage and temporal support—not medical accuracy or diagnostic certainty. {quality.report_confidence?.score < 50 ? 'This attempt is rejected and will not count. Please repeat the guided reading and recording.' : 'The signal report meets the minimum usability gate.'}</p></div>
         <div className="grid sm:grid-cols-2 gap-3">
           {(['audio', 'video'] as const).map(key => (
             <div key={key} className="rounded-xl border border-slate-700 p-3">
@@ -551,7 +527,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
       )}
 
       {error && <p role="alert" className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">{error}</p>}
-      <p className="text-[11px] leading-5 text-slate-500">Quality is a technical recording-usability estimate, not a measure of health or medical accuracy. If either score is below 80%, no measurements are accepted and this check-in cannot be submitted.</p>
+      <p className="text-[11px] leading-5 text-slate-500">Both modalities must independently reach 80% technical usability. The separate signal report confidence gate is 50%. Failing either gate rejects the attempt; no report is saved and the check-in does not count.</p>
     </section>
   );
 };
