@@ -42,6 +42,9 @@ def analyze_session(
         raise HTTPException(status_code=422, detail="Both recordings must independently meet the 80% capture-quality threshold.")
     if claims.get("extractor_version") != "multimodal-v1":
         raise HTTPException(status_code=422, detail="The recording analysis version is no longer supported. Please record again.")
+    report_confidence = float(claims.get("report_confidence", 0))
+    if report_confidence < 50:
+        raise HTTPException(status_code=422, detail="Signal report confidence is below 50%. This check-in was not saved and does not count. Please repeat the guided reading and recording.")
     return AIService(db).analyze(current_user.id, payload, multimodal_claims=claims)
 
 
