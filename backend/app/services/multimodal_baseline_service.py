@@ -21,7 +21,9 @@ def persist_multimodal_features(
     by_session: dict[str, dict[str, dict[str, float]]] = {"audio": {}, "video": {}}
     for item in history:
         props = item.extra_properties or {}
-        if props.get("extractor_version") != "multimodal-v1" or float(props.get("capture_quality_score", 0)) < QUALITY_THRESHOLD:
+        if (props.get("extractor_version") != "multimodal-v1"
+                or float(props.get("capture_quality_score", 0)) < QUALITY_THRESHOLD
+                or float(props.get("report_confidence", 0)) < 50.0):
             continue
         by_name.setdefault(item.feature_name, []).append(float(item.feature_value))
         by_session[item.source_modality].setdefault(str(item.check_in_id), {})[item.feature_name] = float(item.feature_value)
@@ -46,6 +48,8 @@ def persist_multimodal_features(
                 check_in_id=check_in_id, feature_name=name, feature_category=category,
                 feature_value=value, source_modality=modality, extracted_at=extracted_at,
                 extra_properties={"capture_quality_score": quality, "quality_threshold": QUALITY_THRESHOLD,
+                                  "report_confidence": float(claims.get("report_confidence", 0)),
+                                  "report_confidence_threshold": 50.0,
                                   "baseline_n": len(prior), "robust_baseline_deviation": deviation,
                                   "research_only": True, "extractor_version": "multimodal-v1"}
             ))
@@ -73,6 +77,8 @@ def persist_multimodal_features(
         "consent_recorded": True, "raw_media_retained": False,
         "audio_quality_score": float(claims["audio_quality_score"]),
         "video_quality_score": float(claims["video_quality_score"]),
+        "report_confidence": float(claims.get("report_confidence", 0)),
+        "report_confidence_threshold": 50.0, "report_confidence_calibrated": False,
         "quality_threshold": QUALITY_THRESHOLD, "extractor_version": "multimodal-v1",
         "pattern_classification": classifications, "research_only": True
     }

@@ -39,7 +39,7 @@ async def quality_check(
         raise HTTPException(status_code=400, detail="Explicit consent is required before processing voice and face recordings.")
     a, v = await _read_media(audio, video)
     result = analyze_multimodal(a, v)
-    if not result["quality_passed"]:
+    if not result["accepted"]:
         raise HTTPException(status_code=422, detail=result)
     issued = datetime.now(timezone.utc)
     claims = {
@@ -47,6 +47,7 @@ async def quality_check(
         "consent_recorded": True, "jti": str(uuid4()),
         "audio_quality_score": result["audio"]["quality_score"],
         "video_quality_score": result["video"]["quality_score"],
+        "report_confidence": result["report_confidence"]["score"],
         "audio_features": result["audio"]["features"],
         "video_features": result["video"]["features"],
         "extractor_version": "multimodal-v1",
@@ -73,7 +74,7 @@ async def attach_multimodal_features(
         raise HTTPException(status_code=404, detail="Check-in not found.")
     a, v = await _read_media(audio, video)
     result = analyze_multimodal(a, v)
-    if not result["quality_passed"] or min(result["audio"]["quality_score"], result["video"]["quality_score"]) < QUALITY_THRESHOLD:
+    if not result["accepted"] or not result["quality_passed"] or min(result["audio"]["quality_score"], result["video"]["quality_score"]) < QUALITY_THRESHOLD:
         raise HTTPException(status_code=422, detail=result)
     # A retry replaces this session's previous experimental modality features.
     db.query(BiomarkerFeature).filter(
@@ -89,7 +90,9 @@ async def attach_multimodal_features(
     history_by_session = {"audio": {}, "video": {}}
     for item in history:
         properties = item.extra_properties or {}
-        if properties.get("extractor_version") != "multimodal-v1" or float(properties.get("capture_quality_score", 0)) < QUALITY_THRESHOLD:
+        if (properties.get("extractor_version") != "multimodal-v1"
+                or float(properties.get("capture_quality_score", 0)) < QUALITY_THRESHOLD
+                or float(properties.get("report_confidence", 0)) < 50.0):
             continue
         history_by_name.setdefault(item.feature_name, []).append(float(item.feature_value))
         history_by_session[item.source_modality].setdefault(str(item.check_in_id), {})[item.feature_name] = float(item.feature_value)
@@ -115,6 +118,8 @@ async def attach_multimodal_features(
                 feature_value=float(value), source_modality=modality, extracted_at=__import__("datetime").datetime.now(__import__("datetime").timezone.utc),
                 extra_properties={"capture_quality_score": result[modality]["quality_score"],
                                   "quality_threshold": QUALITY_THRESHOLD, "baseline_n": len(prior),
+                                  "report_confidence": result["report_confidence"]["score"],
+                                  "report_confidence_threshold": 50.0,
                                   "robust_baseline_deviation": deviation,
                                   "research_only": True, "extractor_version": "multimodal-v1"}
             ))
@@ -145,6 +150,7 @@ async def attach_multimodal_features(
         "consent_recorded": True, "raw_media_retained": False,
         "audio_quality_score": result["audio"]["quality_score"],
         "video_quality_score": result["video"]["quality_score"],
+        "report_confidence": result["report_confidence"]["score"],
         "quality_threshold": QUALITY_THRESHOLD, "feature_count": len(now_features),
         "extractor_version": "multimodal-v1", "research_only": True,
         "pattern_classification": pattern_labels
@@ -209,7 +215,9 @@ def multimodal_history(
     items = []
     for feature, check_in_date in rows:
         properties = feature.extra_properties or {}
-        if properties.get("extractor_version") != "multimodal-v1" or float(properties.get("capture_quality_score", 0)) < QUALITY_THRESHOLD:
+        if (properties.get("extractor_version") != "multimodal-v1"
+                or float(properties.get("capture_quality_score", 0)) < QUALITY_THRESHOLD
+                or float(properties.get("report_confidence", 0)) < 50.0):
             continue
         items.append({
             "check_in_id": str(feature.check_in_id), "date": check_in_date.isoformat(),

@@ -68,6 +68,27 @@ def analyze_audio(data: bytes) -> dict[str, Any]:
             cumulative = np.cumsum(spectrum)
             spectral_rolloffs.append(float(frequencies[min(np.searchsorted(cumulative, 0.85 * total), len(frequencies)-1)]))
     pitch_cv = float(np.std(pitches) / max(np.mean(pitches), 1e-8)) if len(pitches) >= 5 else None
+    # A compact, measured average spectrum for the review visualization; never persisted.
+    spectrum_frames = [
+        np.abs(np.fft.rfft(segment * np.hanning(len(segment))))
+        for segment in frames[active][:400] if len(segment) >= 32
+    ]
+    spectrum_profile = []
+    if spectrum_frames:
+        mean_spectrum = np.mean(np.stack(spectrum_frames), axis=0)
+        frequency_axis = np.fft.rfftfreq(len(frames[active][0]), 1 / rate)
+        sample_frequencies = np.geomspace(80, min(8000, rate / 2), 48)
+        amplitudes = []
+        for frequency in sample_frequencies:
+            index = int(np.argmin(np.abs(frequency_axis - frequency)))
+            amplitudes.append(float(mean_spectrum[index]))
+        peak_amplitude = max(amplitudes) if amplitudes else 0.0
+        if peak_amplitude > 0:
+            spectrum_profile = [
+                {"frequency_hz": round(float(frequency), 1),
+                 "relative_amplitude": round(amplitude / peak_amplitude, 4)}
+                for frequency, amplitude in zip(sample_frequencies, amplitudes)
+            ]
     duration_score = 100 if 8 <= duration <= 45 else max(0, 100 - abs(duration - (8 if duration < 8 else 45)) * 10)
     active_volume_cv = (float(np.std(rms_frames[active])) / max(float(np.mean(rms_frames[active])), 1e-6)) if np.any(active) else None
     volume_consistency_score = max(0, 100 - active_volume_cv * 60) if active_volume_cv is not None else 0.0
@@ -101,7 +122,7 @@ def analyze_audio(data: bytes) -> dict[str, Any]:
         "audio_spectral_centroid_hz": float(np.mean(spectral_centroids)) if spectral_centroids else None,
         "audio_spectral_rolloff_85_hz": float(np.mean(spectral_rolloffs)) if spectral_rolloffs else None,
     }
-    return {"quality_score": score, "quality_checks": parts, "reasons": reasons, "features": features, "quality_passed": score >= QUALITY_THRESHOLD}
+    return {"quality_score": score, "quality_checks": parts, "reasons": reasons, "features": features, "spectrum_profile": spectrum_profile, "quality_passed": score >= QUALITY_THRESHOLD}
 
 
 def analyze_video(data: bytes) -> dict[str, Any]:
@@ -126,6 +147,7 @@ def analyze_video(data: bytes) -> dict[str, Any]:
         face_ratios, centers, brightness, sharpness, textures, symmetry, eye_ratios, orientations, regional_texture, geometry, line_density, line_contrast, regional_line_density = [], [], [], [], [], [], [], [], [], [], [], [], []
         sampled = 0
         processed = 0
+        landmark_snapshot = None
         sample_every = max(1, int(max(fps, 1) / 12))
         while cap.isOpened() and processed < 150:
             ok, frame = cap.read()
@@ -140,6 +162,7 @@ def analyze_video(data: bytes) -> dict[str, Any]:
             sharpness.append(float(cv2.Laplacian(gray, cv2.CV_64F).var()))
             if not result.multi_face_landmarks: continue
             lm = result.multi_face_landmarks[0].landmark
+            landmark_snapshot = [[round(float(point.x), 5), round(float(point.y), 5)] for point in lm]
             xs, ys = [p.x for p in lm], [p.y for p in lm]
             x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
             face_width, face_height = max(x1-x0, 1e-8), max(y1-y0, 1e-8)
@@ -178,6 +201,7 @@ def analyze_video(data: bytes) -> dict[str, Any]:
                 ])
         cap.release()
         face_mesh.close()
+        landmark_edges = sorted([list(edge) for edge in mp.solutions.face_mesh.FACEMESH_CONTOURS]) if landmark_snapshot else []
         face_fraction = len(face_ratios) / max(1, math.ceil(sampled / max(1, int(max(fps,1)/12))))
         face_size = float(np.median(face_ratios)) if face_ratios else 0
         center_error = float(np.mean([math.dist(c, (0.5,0.48)) for c in centers])) if centers else 1
@@ -238,14 +262,61 @@ def analyze_video(data: bytes) -> dict[str, Any]:
             "video_texture_lower_face_contrast": float(np.mean([x[5] for x in regional_texture])) if regional_texture else None,
             "video_line_depth": None, "video_facial_landmark_frames": len(face_ratios),
         }
-        return {"quality_score":score,"quality_checks":parts,"reasons":reasons,"features":features,"quality_passed":score>=QUALITY_THRESHOLD}
+        return {"quality_score":score,"quality_checks":parts,"reasons":reasons,"features":features,"landmark_preview":{"points":landmark_snapshot,"edges":landmark_edges} if landmark_snapshot else None,"quality_passed":score>=QUALITY_THRESHOLD}
     finally:
         try: os.unlink(path)
         except OSError: pass
 
 
+def _signal_report_confidence(audio: dict[str, Any], video: dict[str, Any]) -> dict[str, Any]:
+    """Conservative, uncalibrated signal-usability estimate; never a clinical confidence."""
+    af = audio.get("features") or {}
+    vf = video.get("features") or {}
+    audio_core = [
+        "audio_rms", "audio_speech_activity", "audio_snr_estimate_db",
+        "audio_duration_seconds", "audio_pitch_median_hz",
+        "audio_spectral_centroid_hz", "audio_spectral_rolloff_85_hz",
+    ]
+    video_core = [
+        "video_face_visible_fraction", "video_face_area_ratio",
+        "video_face_center_error", "video_mean_luminance",
+        "video_laplacian_sharpness", "video_frame_stability",
+        "video_eye_opening_ratio_mean", "video_head_displacement_mean",
+        "video_facial_landmark_frames",
+    ]
+    def finite(value: Any) -> bool:
+        return isinstance(value, (int, float)) and math.isfinite(float(value))
+    audio_coverage = sum(finite(af.get(key)) for key in audio_core) / len(audio_core)
+    video_coverage = sum(finite(vf.get(key)) for key in video_core) / len(video_core)
+    audio_duration = float(af.get("audio_duration_seconds") or 0)
+    landmark_frames = float(vf.get("video_facial_landmark_frames") or 0)
+    audio_temporal = min(1.0, audio_duration / 12.0)
+    video_temporal = min(1.0, landmark_frames / 20.0)
+    audio_score = 0.50 * float(audio.get("quality_score", 0)) + 30 * audio_coverage + 20 * audio_temporal
+    video_score = 0.50 * float(video.get("quality_score", 0)) + 30 * video_coverage + 20 * video_temporal
+    combined = min(audio_score, video_score)
+    return {
+        "score": round(max(0.0, min(100.0, combined)), 1),
+        "audio": round(max(0.0, min(100.0, audio_score)), 1),
+        "video": round(max(0.0, min(100.0, video_score)), 1),
+        "threshold": 50.0,
+        "calibrated": False,
+        "method": "capture-quality + core-feature-coverage + temporal-support heuristic",
+    }
+
+
 def analyze_multimodal(audio: bytes, video: bytes) -> dict[str, Any]:
     a, v = analyze_audio(audio), analyze_video(video)
     passed = a.get("quality_passed", False) and v.get("quality_passed", False)
-    return {"quality_threshold": QUALITY_THRESHOLD, "quality_passed": passed, "audio": a, "video": v,
-            "message": "Both recordings passed the 80% capture-quality requirement." if passed else "A recording did not meet the 80% capture-quality requirement. No measurements were accepted; please record again."}
+    confidence = _signal_report_confidence(a, v)
+    confidence_passed = confidence["score"] >= confidence["threshold"]
+    accepted = passed and confidence_passed
+    if not passed:
+        message = "A recording did not meet the 80% capture-quality requirement. No measurements were accepted; please record again."
+    elif not confidence_passed:
+        message = "Signal report confidence is below 50%. This attempt was rejected and will not count; please repeat the guided reading and recording."
+    else:
+        message = "Both recordings passed technical quality and the signal report met the minimum 50% usability-confidence gate."
+    return {"quality_threshold": QUALITY_THRESHOLD, "quality_passed": passed,
+            "report_confidence": confidence, "confidence_passed": confidence_passed,
+            "accepted": accepted, "audio": a, "video": v, "message": message}

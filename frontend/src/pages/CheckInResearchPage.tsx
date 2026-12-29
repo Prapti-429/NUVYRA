@@ -24,13 +24,25 @@ const OBS: Record<AppLanguage, string[]> = {
   Telugu: ['గొంతులో ఒత్తిడి', 'కండరాల బిగుతు', 'వణుకు అనుభూతి', 'మనసు మబ్బుగా ఉండటం', 'నిద్రలో మార్పు'],
   Tamil: ['குரல் சிரமம்', 'தசை இறுக்கம்', 'நடுக்கம் போன்ற உணர்வு', 'மனத் தெளிவின்மை', 'தூக்கத்தில் இடையூறு']
 };
-const MOODS = [
-  { key: 'better', title: 'Better than usual', icon: '↗', hint: 'Today feels easier' },
-  { key: 'same', title: 'About the same', icon: '○', hint: 'Much like a usual day' },
-  { key: 'different', title: 'A little different', icon: '◌', hint: 'Some things feel changed' },
-  { key: 'significant', title: 'Noticeably different', icon: '✳', hint: 'A clear change for you' }
-];
-const MOOD_DEVIATION: Record<string, number> = { better: 0.1, same: 0, different: 0.5, significant: 1 };
+const FEATURE_EXPLANATIONS: Record<string, string> = {
+  audio_pitch_median_hz: "Median estimated voice fundamental frequency across voiced frames. It can vary with language, speaking style, emotion, and microphone conditions; it is not a health diagnosis.",
+  audio_pitch_variation_cv: "Relative variation in estimated pitch across voiced frames. Short recordings and ordinary speech variation can affect it.",
+  audio_snr_estimate_db: "Estimated separation between active speech and the recording's background level. It describes recording conditions, not a person's health.",
+  audio_speech_activity: "Share of analyzed audio frames classified as active speech. It is not a measure of fluency or cognition.",
+  audio_spectral_centroid_hz: "A frequency-weighted summary of the voice spectrum, sometimes described as spectral brightness. It is sensitive to the microphone and room.",
+  audio_spectral_rolloff_85_hz: "Frequency below which 85% of the measured spectral energy falls. It is an acoustic descriptor, not a clinical marker.",
+  video_face_visible_fraction: "Share of sampled frames in which the face landmark model detected a visible face.",
+  video_face_area_ratio: "Estimated face area relative to the video frame. Camera distance and framing affect this value.",
+  video_face_center_error: "How far the detected face center is from the frame center, normalized to the image dimensions.",
+  video_mean_luminance: "Average brightness of sampled face-region pixels. Lighting and exposure strongly affect it.",
+  video_laplacian_sharpness: "Image sharpness proxy calculated from local pixel gradients; motion blur and camera focus affect it.",
+  video_frame_stability: "Frame-to-frame variation proxy. It can reflect camera movement as well as natural head movement.",
+  video_eye_opening_ratio_mean: "Average eye-opening geometry ratio from detected facial landmarks. It is not an eye-health or fatigue assessment.",
+  video_head_displacement_mean: "Average normalized change in detected facial landmark position across sampled frames.",
+  video_facial_landmark_frames: "Number of sampled video frames in which the face landmark model returned usable landmarks."
+};
+const describeFeature = (name: string) => FEATURE_EXPLANATIONS[name] || "Experimental numerical descriptor computed from the recording. Its meaning depends on the signal-processing method and recording conditions; it is not a diagnostic finding.";
+
 const PHYSICAL_INDEX: Record<string, number> = {
   Comfortable: 1, 'Muscle stiffness': 2, 'Tremor sensation': 3,
   'Physical weakness': 4, 'Pain/discomfort': 5, 'Shortness of breath': 6, Other: 7
@@ -40,9 +52,7 @@ export const CheckInResearchPage: React.FC = () => {
   const navigate = useNavigate();
   const { language } = useLanguage();
   const [step, setStep] = useState(1);
-  const [mood, setMood] = useState('');
-  const [moodLevel, setMoodLevel] = useState<number | null>(null);
-  const [energy, setEnergy] = useState<number | null>(null);
+    const [energy, setEnergy] = useState<number | null>(null);
   const [fatigue, setFatigue] = useState<number | null>(null);
   const [sleep, setSleep] = useState<number | null>(null);
   const [sleepHours, setSleepHours] = useState<number | null>(null);
@@ -82,7 +92,7 @@ export const CheckInResearchPage: React.FC = () => {
       setError('Your check-in is not ready yet. Please answer all five core reflections. If you cannot answer one accurately today, pause and return when you can.');
       return false;
     }
-    if (![energy, fatigue, sleep, concentration, stress, moodLevel].every(value => value === null || (Number.isFinite(value) && value >= 1 && value <= 5))) {
+    if (![energy, fatigue, sleep, concentration, stress].every(value => value !== null && Number.isFinite(value) && value >= 1 && value <= 5)) {
       setError('Please check your selected ratings. Each rating must be between 1 and 5.');
       return false;
     }
@@ -112,8 +122,6 @@ export const CheckInResearchPage: React.FC = () => {
         ...(sleep !== null ? { sleep_quality: sleep } : {}),
         ...(stress !== null ? { stress_level: stress } : {}),
         ...(concentration !== null ? { concentration_level: concentration } : {}),
-        ...(moodLevel !== null ? { mood_level: moodLevel } : {}),
-        ...(mood ? { mood_deviation: MOOD_DEVIATION[mood] ?? 0 } : {}),
         ...(physical ? { physical_comfort: PHYSICAL_INDEX[physical], physical_comfort_observation: physical } : {}),
         ...(sleepHours !== null ? { sleep_hours: sleepHours } : {}),
         ...(awakenings !== null ? { sleep_awakenings: awakenings } : {}),
@@ -132,12 +140,11 @@ export const CheckInResearchPage: React.FC = () => {
   };
 
   const ratingLabels = [
-    ['Energy', energy, setEnergy, ['Very low', 'Low', 'Usual', 'Good', 'High']],
-    ['Fatigue', fatigue, setFatigue, ['None', 'A little', 'Some', 'A lot', 'Extreme']],
-    ['Sleep quality', sleep, setSleep, ['Very poor', 'Poor', 'Okay', 'Good', 'Very good']],
-    ['Concentration', concentration, setConcentration, ['Very difficult', 'Difficult', 'Okay', 'Good', 'Very easy']],
-    ['Stress', stress, setStress, ['Very low', 'Low', 'Moderate', 'High', 'Very high']],
-    ['Mood (optional)', moodLevel, setMoodLevel, ['Very low', 'Low', 'Okay', 'Good', 'Very good']]
+    ['Energy', energy, setEnergy, ['Very Low', 'Low', 'Usual', 'Good', 'High Energy']],
+    ['Fatigue', fatigue, setFatigue, ['Not Tired', 'Slightly Tired', 'Moderately Tired', 'Very Tired', 'Exhausted']],
+    ['Sleep quality', sleep, setSleep, ['Very Poor', 'Poor', 'Okay', 'Good', 'Very Restful']],
+    ['Concentration', concentration, setConcentration, ['Very Difficult', 'Difficult', 'Okay', 'Clear', 'Sharp & Clear']],
+    ['Stress', stress, setStress, ['Calm', 'Slightly Stressed', 'Moderately Stressed', 'Highly Stressed', 'Very Stressed']],
   ] as Array<[string, number | null, React.Dispatch<React.SetStateAction<number | null>>, string[]]>;
 
   return <main className="mx-auto max-w-4xl space-y-6 py-5 text-white">
@@ -151,8 +158,8 @@ export const CheckInResearchPage: React.FC = () => {
         <div className="hidden sm:flex h-14 w-14 items-center justify-center rounded-2xl border border-sky-300/20 bg-sky-300/10 text-2xl text-sky-200">✦</div>
       </div>
       <div className="mt-6 flex items-center gap-3">
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-700"><div className={`h-full rounded-full bg-gradient-to-r from-sky-400 to-teal-300 transition-all ${step === 1 ? 'w-1/2' : 'w-full'}`} /></div>
-        <span className="text-xs tabular-nums text-slate-400">Step {step} of 2</span>
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-700"><div className={`h-full rounded-full bg-gradient-to-r from-sky-400 to-teal-300 transition-all ${step === 1 ? 'w-1/3' : step === 2 ? 'w-2/3' : 'w-full'}`} /></div>
+        <span className="text-xs tabular-nums text-slate-400">Step {step} of 3</span>
       </div>
     </header>
 
@@ -163,7 +170,7 @@ export const CheckInResearchPage: React.FC = () => {
     </section>
 
     <section className="rounded-2xl border border-teal-400/20 bg-teal-400/5 px-4 py-4 sm:px-5">
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-teal-100">Calibrating your personal baseline</p><p className="mt-1 text-xs text-slate-400">{baselineCount >= 5 ? 'Your initial five-check-in calibration is complete. Keep logging to build a richer history.' : 'Each saved check-in adds another point to your personal reference. There is no need to rush.'}</p></div><strong className="text-sm tabular-nums text-teal-200">{baselineLoading ? 'Loading…' : baselineCount >= 5 ? 'Baseline ready' : 'Check-in ' + (baselineCount + 1) + ' of 5'}</strong></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-teal-100">Calibrating your personal baseline</p><p className="mt-1 text-xs text-slate-400">{baselineCount >= 5 ? 'Your initial five-check-in calibration is complete. Keep logging to build a richer history.' : 'Each saved check-in adds another point to your personal reference. There is no need to rush.'}</p></div><strong className="text-sm tabular-nums text-teal-200">{baselineLoading ? 'Loading…' : baselineCount >= 5 ? 'Baseline ready' : 'Baseline Calibration · Check-in ' + (baselineCount + 1) + ' of 5'}</strong></div>
       <div className="mt-3 grid grid-cols-5 gap-2" aria-label={baselineCount + ' of 5 baseline check-ins saved'}>{[1,2,3,4,5].map(day => <div key={day} className={'h-2 rounded-full ' + (day <= baselineCount ? 'bg-teal-300' : 'bg-slate-700')} />)}</div>
       <p className="mt-2 text-[10px] text-slate-500">{Math.min(baselineCount, 5)} of 5 initial check-ins saved · This is a product calibration milestone, not a clinical validation threshold.</p>
     </section>
@@ -171,54 +178,62 @@ export const CheckInResearchPage: React.FC = () => {
 
     {step === 1 && !result && <section className="space-y-5">
       <div className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7">
-        <div className="flex items-center gap-2"><h2 className="text-lg font-semibold">How has today felt?</h2><p className="mt-1 text-xs text-slate-400">Optional context — choose only if it feels useful.</p><InfoButton title="About this question">This is your own description of today compared with your usual experience. It is not a medical assessment.</InfoButton></div>
-        <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-3">
-          {MOODS.map(option => <button key={option.key} type="button" aria-pressed={mood === option.key} onClick={() => setMood(option.key)} className={`rounded-2xl border p-4 text-left transition-all ${mood === option.key ? 'border-sky-400 bg-sky-500/10 ring-1 ring-sky-400/20' : 'border-slate-800 bg-slate-900/70 hover:border-slate-600'}`}>
-            <span className="flex items-center justify-between"><span className="text-2xl text-sky-300">{option.icon}</span><span className={`flex h-5 w-5 items-center justify-center rounded-full border text-[10px] ${mood === option.key ? 'border-sky-300 bg-sky-300 text-slate-950' : 'border-slate-600 text-transparent'}`}>✓</span></span>
-            <b className="mt-3 block text-sm text-white">{option.title}</b><span className="mt-1 block text-xs text-slate-400">{option.hint}</span>
-          </button>)}
+        <div className="mb-5">
+          <h2 className="text-lg font-semibold">Personal reflections</h2>
+          <p className="mt-1 text-xs text-slate-400">Answer these five questions about how you feel today. Each uses the same 1–5 scale every day; there are no right or wrong answers.</p>
+          <div className="mt-3 rounded-xl border border-sky-500/20 bg-sky-500/5 p-3">
+            <div className="flex items-center justify-between text-xs"><span className="text-slate-300">Core reflections answered</span><strong className="text-sky-300">{coreAnswered} / 5</strong></div>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-teal-300 transition-all" style={{ width: `${coreAnswered / 5 * 100}%` }} /></div>
+            <p className="mt-2 text-[11px] text-slate-500">All five are required. Only these five self-reported ratings contribute to the Personal Pattern Index.</p>
+          </div>
         </div>
-      </div>
-
-      <div className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7">
-        <div className="mb-5"><h2 className="text-lg font-semibold">A few quick reflections</h2><p className="mt-1 text-xs text-slate-400">Choose the tile that feels closest. Choose the answer that best matches your experience. All five core reflections are needed before this check-in can be saved.</p><div className="mt-3 rounded-xl border border-sky-500/20 bg-sky-500/5 p-3"><div className="flex items-center justify-between text-xs"><span className="text-slate-300">Core reflections answered</span><strong className="text-sky-300">{coreAnswered} / 5</strong></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-teal-300 transition-all" style={{ width: `${coreAnswered / 5 * 100}%` }} /></div><p className="mt-2 text-[11px] text-slate-500">All 5 are required to continue. This checks that every field is filled—not whether an answer is medically accurate.</p></div></div>
         <div className="grid sm:grid-cols-2 gap-x-7 gap-y-5">
-          {ratingLabels.map(([label, value, setter, words], index) => {
-            const isCore = index < 5;
-            return <div key={label} className="rounded-2xl border border-slate-800 bg-slate-950/40 p-3">
-              <div className="flex items-center justify-between gap-2"><span className="text-sm font-medium text-slate-200">{label}</span>{isCore && <span className="text-[9px] uppercase tracking-wider text-slate-500">Core</span>}</div>
-              <div className="mt-3 grid grid-cols-5 gap-1">
-                {words.map((word, optionIndex) => <button key={word} type="button" aria-pressed={value === optionIndex + 1} onClick={() => setter(optionIndex + 1)} className={`min-w-0 rounded-xl border px-1 py-2 text-center transition ${value === optionIndex + 1 ? 'border-sky-400 bg-sky-400/15 text-sky-200' : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-600'}`}><span className="block text-sm font-semibold">{optionIndex + 1}</span><span className="mt-1 block truncate text-[9px]">{word}</span></button>)}
-              </div>
-              <button type="button" onClick={() => setter(null)} className={`mt-2 text-[11px] underline underline-offset-2 ${value === null ? 'text-sky-300' : 'text-slate-500 hover:text-slate-300'}`}>{isCore ? 'Clear answer' : 'Skip this'}</button>
-            </div>;
-          })}
+          {ratingLabels.map(([label, value, setter, words]) => <div key={label} className="rounded-2xl border border-slate-800 bg-slate-950/40 p-3">
+            <div className="flex items-center justify-between gap-2"><span className="text-sm font-medium text-slate-200">{label}</span><span className="text-[9px] uppercase tracking-wider text-slate-500">Required</span></div>
+            <div className="mt-3 grid grid-cols-5 gap-1">
+              {words.map((word, optionIndex) => <button key={word} type="button" aria-pressed={value === optionIndex + 1} onClick={() => setter(optionIndex + 1)} className={`min-w-0 rounded-xl border px-1 py-2 text-center transition ${value === optionIndex + 1 ? 'border-sky-400 bg-sky-400/15 text-sky-200' : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-600'}`}><span className="block text-sm font-semibold">{optionIndex + 1}</span><span className="mt-1 block truncate text-[9px]">{word}</span></button>)}
+            </div>
+            <button type="button" onClick={() => setter(null)} className="mt-2 text-[11px] text-slate-500 underline underline-offset-2">Clear answer</button>
+          </div>)}
         </div>
-        <div className="mt-6 grid sm:grid-cols-2 gap-4">
+      </div>
+
+      <details className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7">
+        <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-sm font-semibold text-slate-200">Optional context <span className="text-xs font-normal text-slate-400">Sleep, physical tags and doctor notes</span><span aria-hidden="true" className="text-sky-300">＋</span></summary>
+        <p className="mt-3 text-xs leading-5 text-slate-400">These details help preserve context around your reflections. They are not additional Personal Pattern Index ratings.</p>
+        <div className="mt-5 grid sm:grid-cols-2 gap-4">
           <label className="block"><span className="text-sm text-slate-300">Hours slept <span className="text-xs text-slate-500">(optional)</span></span><input aria-label="Hours slept" className="mt-2 w-full rounded-xl border border-slate-800 bg-slate-950 p-3 text-white" type="number" min="0" max="24" step="0.5" value={sleepHours ?? ''} onChange={event => setSleepHours(event.target.value === '' ? null : Number(event.target.value))} /></label>
-          <label className="block"><span className="text-sm text-slate-300">Times you woke up <span className="text-xs text-slate-500">(optional)</span></span><input aria-label="Times you woke up" className="mt-2 w-full rounded-xl border border-slate-800 bg-slate-950 p-3 text-white" type="number" min="0" max="30" value={awakenings ?? ''} onChange={event => setAwakenings(event.target.value === '' ? null : Number(event.target.value))} /></label>
+          <label className="block"><span className="text-sm text-slate-300">Night awakenings <span className="text-xs text-slate-500">(optional)</span></span><input aria-label="Night awakenings" className="mt-2 w-full rounded-xl border border-slate-800 bg-slate-950 p-3 text-white" type="number" min="0" max="30" value={awakenings ?? ''} onChange={event => setAwakenings(event.target.value === '' ? null : Number(event.target.value))} /></label>
         </div>
-      </div>
-
-      <div className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7">
-        <h2 className="text-lg font-semibold">Anything else about how you feel?</h2>
-        <p className="mt-1 text-xs text-slate-400">Optional context. Skip it if you are unsure or would rather not answer.</p>
-        <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-          {physicalLabels.map((label, index) => <button key={PHYSICAL_OPTIONS_EN[index]} type="button" aria-pressed={physical === PHYSICAL_OPTIONS_EN[index]} onClick={() => setPhysical(PHYSICAL_OPTIONS_EN[index])} className={`min-h-20 rounded-2xl border p-3 text-left text-xs transition-all ${physical === PHYSICAL_OPTIONS_EN[index] ? 'border-teal-300 bg-teal-400/10 text-teal-100' : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-600'}`}>
-            <span className="mb-2 block text-lg text-teal-300">{['✓', '⌁', '≈', '↘', '◇', '≋', '+'][index]}</span>{label}
-          </button>)}
+        <div className="mt-5">
+          <h3 className="text-sm font-medium text-slate-200">Physical tags <span className="text-xs text-slate-500">(optional)</span></h3>
+          <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+            {physicalLabels.map((label, index) => <button key={PHYSICAL_OPTIONS_EN[index]} type="button" aria-pressed={physical === PHYSICAL_OPTIONS_EN[index]} onClick={() => setPhysical(PHYSICAL_OPTIONS_EN[index])} className={`min-h-16 rounded-2xl border p-3 text-left text-xs transition-all ${physical === PHYSICAL_OPTIONS_EN[index] ? 'border-teal-300 bg-teal-400/10 text-teal-100' : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-600'}`}><span className="mb-2 block text-lg text-teal-300">{['✓', '⌁', '≈', '↘', '◇', '≋', '+'][index]}</span>{label}</button>)}
+          </div>
+          <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-950/40 p-4">
+            <label className="block text-sm font-medium text-slate-300">Doctor note or additional context <span className="text-xs text-slate-500">(optional)</span><textarea aria-label="Doctor note or additional context" value={physicalNotes} onChange={event => setPhysicalNotes(event.target.value)} placeholder="A doctor note or anything else you would like NUVYRA to know…" className="mt-3 w-full rounded-xl border border-slate-800 bg-slate-950 p-3 text-sm text-white" rows={3} /></label>
+            <div className="mt-4"><p className="mb-2 text-xs text-slate-400">Other observations <span className="text-slate-500">(optional)</span></p><div className="flex flex-wrap gap-2">{observationLabels.map((label, index) => <button key={label} type="button" aria-pressed={observations.includes(OBS.English[index])} onClick={() => toggleObservation(OBS.English[index])} className={`rounded-full border px-3 py-2 text-xs ${observations.includes(OBS.English[index]) ? 'border-sky-400 bg-sky-500/10 text-sky-200' : 'border-slate-800 text-slate-400'}`}>{label}</button>)}</div></div>
+          </div>
         </div>
-        <details className="mt-4 rounded-2xl border border-slate-800 bg-slate-950/40 p-4">
-          <summary className="cursor-pointer text-sm font-medium text-slate-300">Add extra context <span className="text-xs text-slate-500">(optional)</span></summary>
-          <textarea aria-label="Additional context" value={physicalNotes} onChange={event => setPhysicalNotes(event.target.value)} placeholder="Anything else you would like NUVYRA to know?" className="mt-3 w-full rounded-xl border border-slate-800 bg-slate-950 p-3 text-sm text-white" rows={2} />
-          <div className="mt-4"><p className="mb-2 text-xs text-slate-400">Anything else you noticed?</p><div className="flex flex-wrap gap-2">{observationLabels.map((label, index) => <button key={label} type="button" aria-pressed={observations.includes(OBS.English[index])} onClick={() => toggleObservation(OBS.English[index])} className={`rounded-full border px-3 py-2 text-xs ${observations.includes(OBS.English[index]) ? 'border-sky-400 bg-sky-500/10 text-sky-200' : 'border-slate-800 text-slate-400'}`}>{label}</button>)}</div></div>
-        </details>
-      </div>
+      </details>
 
-      <button type="button" onClick={() => validateSurvey() && setStep(2)} className="w-full rounded-2xl bg-gradient-to-r from-sky-400 to-teal-300 py-4 font-semibold text-slate-950 shadow-lg shadow-sky-950/20 transition hover:brightness-105">Review my check-in <span className="ml-1">→</span></button>
+      <button type="button" onClick={() => validateSurvey() && setStep(2)} className="w-full rounded-2xl bg-gradient-to-r from-sky-400 to-teal-300 py-4 font-semibold text-slate-950 shadow-lg shadow-sky-950/20 transition hover:brightness-105">Continue to guided capture <span className="ml-1">→</span></button>
     </section>}
 
-    {step === 2 && !result && <section className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7 space-y-5">
+    {step === 2 && !result && <section className="space-y-5">
+      <div className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7">
+        <p className="text-[11px] uppercase tracking-[0.18em] text-teal-300">Step 2 · Guided capture</p>
+        <h2 className="mt-2 text-xl font-semibold">A synchronized voice and camera check</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-400">Read the short prompt naturally while NUVYRA records audio and front-camera video together for 12 seconds. Both recordings are checked independently.</p>
+      </div>
+      <MultimodalCapture language={language} onReady={setMultimodalToken} onQualityReady={setMultimodalQuality} />
+      <div className="grid sm:grid-cols-2 gap-3">
+        <button type="button" onClick={() => setStep(1)} className="rounded-2xl border border-slate-700 py-3 text-sm font-semibold text-slate-200">Back to reflections</button>
+        <button type="button" disabled={!multimodalToken || !multimodalQuality?.accepted} onClick={() => setStep(3)} className="rounded-2xl bg-gradient-to-r from-sky-400 to-teal-300 py-3 text-sm font-semibold text-slate-950 disabled:opacity-40">Continue to review →</button>
+      </div>
+    </section>}
+
+    {step === 3 && !result && <section className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7 space-y-5">
       <div><p className="text-[11px] uppercase tracking-[0.18em] text-teal-300">Almost there</p><h2 className="mt-2 text-xl font-semibold">Your check-in, at a glance</h2><p className="mt-1 text-sm text-slate-400">Take a quick look before saving. You can go back and change anything.</p></div>
       <div className="space-y-4">
         <div className="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
@@ -226,13 +241,11 @@ export const CheckInResearchPage: React.FC = () => {
           <p className="mt-1 text-xs text-slate-400">Your answers are shown exactly as supplied. These five core ratings alone contribute to the experimental self-report index.</p>
           <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 gap-3">
             {[
-              ['Overall feeling', MOODS.find(item => item.key === mood)?.title || 'Not provided'],
               ['Energy', energy === null ? 'Not answered' : `${energy}/5 · ${ratingLabels[0][3][energy - 1]}`],
               ['Fatigue', fatigue === null ? 'Not answered' : `${fatigue}/5 · ${ratingLabels[1][3][fatigue - 1]}`],
               ['Sleep quality', sleep === null ? 'Not answered' : `${sleep}/5 · ${ratingLabels[2][3][sleep - 1]}`],
               ['Concentration', concentration === null ? 'Not answered' : `${concentration}/5 · ${ratingLabels[3][3][concentration - 1]}`],
               ['Stress', stress === null ? 'Not answered' : `${stress}/5 · ${ratingLabels[4][3][stress - 1]}`],
-              ['Mood rating', moodLevel === null ? 'Skipped' : `${moodLevel}/5 · ${ratingLabels[5][3][moodLevel - 1]}`],
               ['Hours slept', sleepHours === null ? 'Not provided' : `${sleepHours} hours`],
               ['Times awakened', awakenings === null ? 'Not provided' : String(awakenings)],
               ['Physical comfort', physical || 'Not provided'],
@@ -241,22 +254,44 @@ export const CheckInResearchPage: React.FC = () => {
           {physicalNotes && <div className="mt-3 rounded-xl bg-slate-900/70 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">Additional notes</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-200">{physicalNotes}</p></div>}
           {observations.length > 0 && <div className="mt-3 rounded-xl bg-slate-900/70 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">Other observations</p><p className="mt-1 text-sm text-slate-200">{observations.join(', ')}</p></div>}
         </div>
-        <MultimodalCapture onReady={setMultimodalToken} onQualityReady={setMultimodalQuality} />
+        
         {multimodalQuality?.quality_passed && <div className="rounded-2xl border border-teal-400/30 bg-teal-400/5 p-4 space-y-4">
           <div>
-            <h3 className="text-sm font-semibold text-white">2. Recording measurements included in this check-in</h3>
-            <p className="mt-1 text-xs leading-5 text-slate-400">These values were extracted by the server from the recordings you just submitted for quality review. They are experimental signal descriptors, not diagnoses. Raw recordings are not displayed or retained by this workflow.</p>
+            <div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-white">2. Experimental signal descriptors</h3><span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[9px] font-semibold uppercase tracking-wider text-amber-100">Beta · Non-Diagnostic</span></div>
+            <p className="mt-1 text-xs leading-5 text-slate-400">These values were extracted by the server from the recordings you just submitted for quality review. They are experimental signal descriptors, not diagnoses. Raw recordings are not saved as persistent records; video decoding uses a short-lived temporary staging file that is cleaned up after analysis.</p>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="rounded-xl bg-slate-950/70 p-3"><p className="text-[10px] uppercase text-slate-500">Voice capture quality</p><p className="mt-1 text-xl font-semibold text-teal-200">{multimodalQuality.audio?.quality_score ?? '—'}%</p></div>
             <div className="rounded-xl bg-slate-950/70 p-3"><p className="text-[10px] uppercase text-slate-500">Face-video capture quality</p><p className="mt-1 text-xl font-semibold text-teal-200">{multimodalQuality.video?.quality_score ?? '—'}%</p></div>
+            <div className="rounded-xl bg-slate-950/70 p-3"><p className="text-[10px] uppercase text-slate-500">Signal report confidence</p><p className="mt-1 text-xl font-semibold text-teal-200">{multimodalQuality.report_confidence?.score ?? '—'}%</p><p className="mt-1 text-[10px] text-slate-500">50% minimum · usability estimate</p></div>
           </div>
+          {multimodalQuality.audio?.spectrum_profile?.length > 0 && <div className="rounded-xl border border-slate-700 bg-slate-950/60 p-4">
+            <div className="flex items-center justify-between gap-3"><h4 className="text-xs font-semibold text-slate-200">Measured voice frequency profile</h4><span className="text-[9px] uppercase tracking-wider text-slate-500">Actual recording · relative amplitude</span></div>
+            <div className="mt-4 flex h-28 items-end gap-[2px]" role="img" aria-label="Measured average voice spectrum from the captured audio">
+              {multimodalQuality.audio.spectrum_profile.map((bin: { frequency_hz: number; relative_amplitude: number }, index: number) => <div key={index} title={`${Math.round(bin.frequency_hz)} Hz · ${Math.round(bin.relative_amplitude * 100)}% relative amplitude`} className="min-w-0 flex-1 rounded-t-sm bg-sky-300/80" style={{ height: `${Math.max(2, bin.relative_amplitude * 100)}%` }} />)}
+            </div>
+            <div className="mt-2 flex justify-between text-[9px] text-slate-500"><span>Low frequency</span><span>High frequency</span></div>
+            <p className="mt-2 text-[10px] leading-4 text-slate-500">This is the measured average spectrum of this short recording, not a voice-health score. Pitch and spectral shape vary naturally with speech, language, and device conditions.</p>
+          </div>}
+          {multimodalQuality.video?.landmark_preview?.points?.length > 0 && <div className="rounded-xl border border-slate-700 bg-slate-950/60 p-4">
+            <div className="flex items-center justify-between gap-3"><h4 className="text-xs font-semibold text-slate-200">Detected facial landmark mesh</h4><span className="text-[9px] uppercase tracking-wider text-slate-500">Server analysis · one sampled frame</span></div>
+            <div className="mx-auto mt-3 max-w-[280px] rounded-2xl border border-slate-800 bg-slate-900/70 p-3">
+              <svg viewBox="0 0 1 1" role="img" aria-label="Actual MediaPipe facial landmark contour connections from one analyzed frame" className="h-auto w-full">
+                {multimodalQuality.video.landmark_preview.edges.map(([from, to]: [number, number], index: number) => {
+                  const a = multimodalQuality.video.landmark_preview.points[from];
+                  const b = multimodalQuality.video.landmark_preview.points[to];
+                  return a && b ? <line key={index} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="currentColor" strokeWidth="0.0025" className="text-teal-300/80" /> : null;
+                })}
+              </svg>
+            </div>
+            <p className="mt-2 text-[10px] leading-4 text-slate-500">Lines connect real MediaPipe Face Mesh contour landmarks detected in the uploaded frame. Coordinates are shown for this review only and are not saved as a biometric template.</p>
+          </div>}
           {(['audio', 'video'] as const).map(modality => {
             const features = Object.entries(multimodalQuality[modality]?.features || {}).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]));
             return <div key={modality} className="rounded-xl border border-slate-700 bg-slate-950/60 p-3">
               <h4 className="text-xs font-semibold uppercase tracking-wider text-slate-200">{modality === 'audio' ? 'Voice / acoustic features' : 'Face / visual features'}</h4>
               <div className="mt-3 grid grid-cols-1 sm:grid-cols-2 gap-2">
-                {features.map(([name, value]) => <div key={name} className="flex items-start justify-between gap-3 border-b border-slate-800/70 py-2"><span className="text-xs text-slate-400">{name.replace(/^(audio|video)_/, '').replace(/_/g, ' ')}</span><span className="shrink-0 text-xs font-medium tabular-nums text-white">{value.toFixed(4)}</span></div>)}
+                {features.map(([name, value]) => <div key={name} className="flex items-start justify-between gap-3 border-b border-slate-800/70 py-2"><span className="text-xs text-slate-300"><span className="block capitalize">{name.replace(/^(audio|video)_/, '').replace(/_/g, ' ')}</span><span className="mt-1 block text-[10px] leading-4 text-slate-500">{describeFeature(name)}</span></span><span className="shrink-0 text-xs font-medium tabular-nums text-white">{value.toFixed(4)}</span></div>)}
               </div>
               {features.length === 0 && <p className="mt-2 text-xs text-slate-500">No numeric features were available for this recording.</p>}
             </div>;
@@ -264,7 +299,7 @@ export const CheckInResearchPage: React.FC = () => {
           <p className="text-[11px] leading-5 text-slate-500">Unavailable measurements are omitted rather than replaced with zero. Audio/video features are stored separately and do not change the numerical self-report index.</p>
         </div>}
       </div>
-      <div className="grid sm:grid-cols-2 gap-3"><button type="button" onClick={() => setStep(1)} className="rounded-2xl border border-slate-700 py-3 text-sm font-semibold text-slate-200">Back to edit</button><button type="button" disabled={loading || !multimodalToken} onClick={analyze} className="rounded-2xl bg-gradient-to-r from-sky-400 to-teal-300 py-3 text-sm font-semibold text-slate-950 disabled:opacity-50">{loading ? 'Processing approved measurements…' : multimodalToken ? 'Save check-in' : 'Complete both recording quality checks first'}</button></div>
+      <div className="grid sm:grid-cols-3 gap-3"><button type="button" onClick={() => setStep(1)} className="rounded-2xl border border-slate-700 py-3 text-sm font-semibold text-slate-200">Edit reflections</button><button type="button" onClick={() => { setMultimodalToken(null); setMultimodalQuality(null); setStep(2); }} className="rounded-2xl border border-slate-700 py-3 text-sm font-semibold text-slate-200">Repeat capture</button><button type="button" disabled={loading || !multimodalToken} onClick={analyze} className="rounded-2xl bg-gradient-to-r from-sky-400 to-teal-300 py-3 text-sm font-semibold text-slate-950 disabled:opacity-50">{loading ? 'Processing approved measurements…' : multimodalToken ? 'Save check-in' : 'Complete both recording quality checks first'}</button></div>
     </section>}
 
     {result && <section className="rounded-2xl border border-teal-400/25 bg-teal-400/5 p-4">
@@ -277,7 +312,7 @@ export const CheckInResearchPage: React.FC = () => {
         <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-white">What You Reported</h3><span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-sky-200">Self-reported</span></div>
         <p className="mt-1 text-xs text-slate-400">Your overall feeling and physical-comfort choice are kept as context. They are not turned into numeric index inputs.</p>
         <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
-          {[['Overall feeling',MOODS.find(item=>item.key===mood)?.title||'Not provided'],['Fatigue',fatigue===null?'Not answered':`${fatigue}/5`],['Energy',energy===null?'Not answered':`${energy}/5`],['Sleep',`${sleep===null?'Not answered':`${sleep}/5`}${sleepHours === null ? '' : ` · ${sleepHours}h`}`],['Stress',stress===null?'Not answered':`${stress}/5`],['Concentration',concentration===null?'Not answered':`${concentration}/5`],['Physical comfort',physical||'Not provided'],['Waking during night',(awakenings === null ? 'Not provided' : String(awakenings))]].map(([label,value])=><div key={label} className="rounded-2xl bg-slate-950/60 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">{label}</p><p className="mt-2 text-sm font-medium text-white">{value}</p></div>)}
+          {[['Fatigue',fatigue===null?'Not answered':`${fatigue}/5`],['Energy',energy===null?'Not answered':`${energy}/5`],['Sleep',`${sleep===null?'Not answered':`${sleep}/5`}${sleepHours === null ? '' : ` · ${sleepHours}h`}`],['Stress',stress===null?'Not answered':`${stress}/5`],['Concentration',concentration===null?'Not answered':`${concentration}/5`],['Physical comfort',physical||'Not provided'],['Waking during night',(awakenings === null ? 'Not provided' : String(awakenings))]].map(([label,value])=><div key={label} className="rounded-2xl bg-slate-950/60 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">{label}</p><p className="mt-2 text-sm font-medium text-white">{value}</p></div>)}
         </div>
       </div>
       <div className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7">
@@ -307,6 +342,7 @@ export const CheckInResearchPage: React.FC = () => {
         <div className="mt-3 flex flex-wrap gap-2 text-xs">
           <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-200">Audio capture quality: {result.multimodal_quality?.audio_quality_score ?? '—'}%</span>
           <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-200">Video capture quality: {result.multimodal_quality?.video_quality_score ?? '—'}%</span>
+          <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-200">Signal report usability confidence: {result.multimodal_quality?.report_confidence ?? '—'}% · minimum 50%</span>
           <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-400">Required: 80% each</span>
         </div>
         <p className="mt-2 text-[11px] text-slate-500">Experimental pattern grouping — audio: {result.multimodal_quality?.pattern_classification?.audio || 'baseline building'} · video: {result.multimodal_quality?.pattern_classification?.video || 'baseline building'}</p>
