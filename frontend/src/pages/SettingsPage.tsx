@@ -41,10 +41,10 @@ export const SettingsPage: React.FC = () => {
           <p className="text-sm font-semibold text-white">What happens when you record</p>
           <ul className="space-y-1 text-xs leading-5 text-slate-300">
             <li>• Voice and video are sent to the authenticated service only after your separate consent.</li>
-            <li>• The guided check-in does not intentionally retain raw recordings.</li>
+            <li>• Original audio and video are stored in private object storage and linked to the check-in until you delete them.</li>
             <li>• Approved numerical descriptors and capture-quality metadata may be saved with the check-in.</li>
             <li>• Video processing can use a short-lived temporary file. Cleanup is attempted after processing, but an abrupt server interruption can prevent cleanup.</li>
-            <li>• You can delete the saved audio/video-derived measurements and quality metadata for an individual check-in. This does not delete your self-reported answers or unrelated uploaded files.</li>
+            <li>• You can delete the original recordings, recording metadata, and audio/video-derived measurements for an individual check-in. This does not delete your self-reported answers or unrelated uploaded files.</li>
           </ul>
         </div>
         <p className="text-[11px] leading-5 text-slate-400">Important: files uploaded separately through the general Files feature follow a different storage path and may be retained. Do not treat this guided check-in privacy description as applying to those uploads.</p>
