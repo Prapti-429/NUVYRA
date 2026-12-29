@@ -233,12 +233,6 @@ def analyze_video(data: bytes) -> dict[str, Any]:
             "video_texture_mid_face_contrast": float(np.mean([x[4] for x in regional_texture])) if regional_texture else None,
             "video_texture_lower_face_contrast": float(np.mean([x[5] for x in regional_texture])) if regional_texture else None,
             "video_texture_orientation_dominant_deg": float(np.mean(orientations)) if orientations else None,
-            "video_texture_upper_face_edge_strength": float(np.mean([x[0] for x in regional_texture])) if regional_texture else None,
-            "video_texture_mid_face_edge_strength": float(np.mean([x[1] for x in regional_texture])) if regional_texture else None,
-            "video_texture_lower_face_edge_strength": float(np.mean([x[2] for x in regional_texture])) if regional_texture else None,
-            "video_texture_upper_face_contrast": float(np.mean([x[3] for x in regional_texture])) if regional_texture else None,
-            "video_texture_mid_face_contrast": float(np.mean([x[4] for x in regional_texture])) if regional_texture else None,
-            "video_texture_lower_face_contrast": float(np.mean([x[5] for x in regional_texture])) if regional_texture else None,
             "video_line_depth": None, "video_facial_landmark_frames": len(face_ratios),
         }
         return {"quality_score":score,"quality_checks":parts,"reasons":reasons,"features":features,"quality_passed":score>=QUALITY_THRESHOLD}
