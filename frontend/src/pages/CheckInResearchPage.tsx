@@ -274,7 +274,7 @@ export const CheckInResearchPage: React.FC = () => {
     </section>}
     {result && <section className="space-y-5">
       <div className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7">
-        <h3 className="font-semibold text-white">What you shared today</h3>
+        <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-white">What You Reported</h3><span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-sky-200">Self-reported</span></div>
         <p className="mt-1 text-xs text-slate-400">Your overall feeling and physical-comfort choice are kept as context. They are not turned into numeric index inputs.</p>
         <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
           {[['Overall feeling',MOODS.find(item=>item.key===mood)?.title||'Not provided'],['Fatigue',fatigue===null?'Not answered':`${fatigue}/5`],['Energy',energy===null?'Not answered':`${energy}/5`],['Sleep',`${sleep===null?'Not answered':`${sleep}/5`}${sleepHours === null ? '' : ` · ${sleepHours}h`}`],['Stress',stress===null?'Not answered':`${stress}/5`],['Concentration',concentration===null?'Not answered':`${concentration}/5`],['Physical comfort',physical||'Not provided'],['Waking during night',(awakenings === null ? 'Not provided' : String(awakenings))]].map(([label,value])=><div key={label} className="rounded-2xl bg-slate-950/60 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">{label}</p><p className="mt-2 text-sm font-medium text-white">{value}</p></div>)}
@@ -298,14 +298,14 @@ export const CheckInResearchPage: React.FC = () => {
       </div>}
 
       <section className="rounded-3xl border border-sky-500/20 bg-[#101b2b] p-5 sm:p-7">
-        <h3 className="font-semibold text-white">Measured voice and visual features</h3>
-        <p className="mt-1 text-xs leading-5 text-slate-400">These are experimental signal descriptors, reported separately from your self-reported personal-pattern index. A baseline comparison appears only after at least three compatible earlier measurements.</p>
+        <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-white">Personal Pattern Experiment</h3><span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-200">Experimental Signals</span></div>
+        <p className="mt-1 text-xs leading-5 text-slate-300">Voice and visual descriptors are an exploratory research layer, not a medical measurement. They are not your reported symptoms, verified laboratory results, or a diagnosis. Lighting, camera position, background noise, language, device quality, and ordinary day-to-day variation can affect them. A baseline comparison appears only after at least three compatible earlier measurements.</p>
         <div className="mt-3 flex flex-wrap gap-2 text-xs">
           <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-200">Audio capture quality: {result.multimodal_quality?.audio_quality_score ?? '—'}%</span>
           <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-200">Video capture quality: {result.multimodal_quality?.video_quality_score ?? '—'}%</span>
           <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-400">Required: 80% each</span>
         </div>
-        <p className="mt-2 text-[11px] text-slate-500">Pattern classification — audio: {result.multimodal_quality?.pattern_classification?.audio || 'baseline building'} · video: {result.multimodal_quality?.pattern_classification?.video || 'baseline building'}</p>
+        <p className="mt-2 text-[11px] text-slate-500">Experimental pattern grouping — audio: {result.multimodal_quality?.pattern_classification?.audio || 'baseline building'} · video: {result.multimodal_quality?.pattern_classification?.video || 'baseline building'}</p>
         <div className="mt-4 grid sm:grid-cols-2 gap-2">
           {result.features.filter(feature => ['acoustic', 'facial_visual'].includes(feature.category)).map(feature => (
             <div key={feature.name} className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
@@ -315,7 +315,7 @@ export const CheckInResearchPage: React.FC = () => {
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[11px] leading-5 text-slate-500">Unavailable measurements are omitted, never replaced with zero. These features do not establish a diagnosis or a medical conclusion.</p>
+        <p className="mt-3 text-[11px] leading-5 text-slate-500">Unavailable measurements are omitted, never replaced with zero. These experimental features must not be used to diagnose, screen for, or rule out a medical condition. They can be affected by recording conditions and should be interpreted only as exploratory changes in a person's own data.</p>
       </section>
       <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 flex flex-wrap items-center justify-between gap-3">
         <div><p className="text-sm font-semibold text-white">Voice and video measurements</p><p className="mt-1 text-xs text-slate-400">Delete the saved experimental features for this check-in. Raw recordings are not retained by this workflow.</p></div>
