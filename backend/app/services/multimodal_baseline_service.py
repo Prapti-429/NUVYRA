@@ -21,7 +21,9 @@ def persist_multimodal_features(
     by_session: dict[str, dict[str, dict[str, float]]] = {"audio": {}, "video": {}}
     for item in history:
         props = item.extra_properties or {}
-        if props.get("extractor_version") != "multimodal-v1" or float(props.get("capture_quality_score", 0)) < QUALITY_THRESHOLD:
+        if (props.get("extractor_version") != "multimodal-v1"
+                or float(props.get("capture_quality_score", 0)) < QUALITY_THRESHOLD
+                or float(props.get("report_confidence", 0)) < 50.0):
             continue
         by_name.setdefault(item.feature_name, []).append(float(item.feature_value))
         by_session[item.source_modality].setdefault(str(item.check_in_id), {})[item.feature_name] = float(item.feature_value)
