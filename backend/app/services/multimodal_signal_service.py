@@ -244,8 +244,55 @@ def analyze_video(data: bytes) -> dict[str, Any]:
         except OSError: pass
 
 
+def _signal_report_confidence(audio: dict[str, Any], video: dict[str, Any]) -> dict[str, Any]:
+    """Conservative, uncalibrated signal-usability estimate; never a clinical confidence."""
+    af = audio.get("features") or {}
+    vf = video.get("features") or {}
+    audio_core = [
+        "audio_rms", "audio_speech_activity", "audio_snr_estimate_db",
+        "audio_duration_seconds", "audio_pitch_median_hz",
+        "audio_spectral_centroid_hz", "audio_spectral_rolloff_85_hz",
+    ]
+    video_core = [
+        "video_face_visible_fraction", "video_face_area_ratio",
+        "video_face_center_error", "video_mean_luminance",
+        "video_laplacian_sharpness", "video_frame_stability",
+        "video_eye_opening_ratio_mean", "video_head_displacement_mean",
+        "video_facial_landmark_frames",
+    ]
+    def finite(value: Any) -> bool:
+        return isinstance(value, (int, float)) and math.isfinite(float(value))
+    audio_coverage = sum(finite(af.get(key)) for key in audio_core) / len(audio_core)
+    video_coverage = sum(finite(vf.get(key)) for key in video_core) / len(video_core)
+    audio_duration = float(af.get("audio_duration_seconds") or 0)
+    landmark_frames = float(vf.get("video_facial_landmark_frames") or 0)
+    audio_temporal = min(1.0, audio_duration / 12.0)
+    video_temporal = min(1.0, landmark_frames / 20.0)
+    audio_score = 0.50 * float(audio.get("quality_score", 0)) + 30 * audio_coverage + 20 * audio_temporal
+    video_score = 0.50 * float(video.get("quality_score", 0)) + 30 * video_coverage + 20 * video_temporal
+    combined = min(audio_score, video_score)
+    return {
+        "score": round(max(0.0, min(100.0, combined)), 1),
+        "audio": round(max(0.0, min(100.0, audio_score)), 1),
+        "video": round(max(0.0, min(100.0, video_score)), 1),
+        "threshold": 50.0,
+        "calibrated": False,
+        "method": "capture-quality + core-feature-coverage + temporal-support heuristic",
+    }
+
+
 def analyze_multimodal(audio: bytes, video: bytes) -> dict[str, Any]:
     a, v = analyze_audio(audio), analyze_video(video)
     passed = a.get("quality_passed", False) and v.get("quality_passed", False)
-    return {"quality_threshold": QUALITY_THRESHOLD, "quality_passed": passed, "audio": a, "video": v,
-            "message": "Both recordings passed the 80% capture-quality requirement." if passed else "A recording did not meet the 80% capture-quality requirement. No measurements were accepted; please record again."}
+    confidence = _signal_report_confidence(a, v)
+    confidence_passed = confidence["score"] >= confidence["threshold"]
+    accepted = passed and confidence_passed
+    if not passed:
+        message = "A recording did not meet the 80% capture-quality requirement. No measurements were accepted; please record again."
+    elif not confidence_passed:
+        message = "Signal report confidence is below 50%. This attempt was rejected and will not count; please repeat the guided reading and recording."
+    else:
+        message = "Both recordings passed technical quality and the signal report met the minimum 50% usability-confidence gate."
+    return {"quality_threshold": QUALITY_THRESHOLD, "quality_passed": passed,
+            "report_confidence": confidence, "confidence_passed": confidence_passed,
+            "accepted": accepted, "audio": a, "video": v, "message": message}
