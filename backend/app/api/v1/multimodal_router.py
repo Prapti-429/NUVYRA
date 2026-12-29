@@ -39,7 +39,7 @@ async def quality_check(
         raise HTTPException(status_code=400, detail="Explicit consent is required before processing voice and face recordings.")
     a, v = await _read_media(audio, video)
     result = analyze_multimodal(a, v)
-    if not result["quality_passed"]:
+    if not result["accepted"]:
         raise HTTPException(status_code=422, detail=result)
     issued = datetime.now(timezone.utc)
     claims = {
@@ -47,6 +47,7 @@ async def quality_check(
         "consent_recorded": True, "jti": str(uuid4()),
         "audio_quality_score": result["audio"]["quality_score"],
         "video_quality_score": result["video"]["quality_score"],
+        "report_confidence": result["report_confidence"]["score"],
         "audio_features": result["audio"]["features"],
         "video_features": result["video"]["features"],
         "extractor_version": "multimodal-v1",
