@@ -26,6 +26,15 @@ The backend must be redeployed after setting the variables. If any storage varia
 6. Recording retrieval verifies check-in ownership and returns signed URLs that expire after 60 seconds.
 7. Deletion removes the two private objects, metadata rows, and associated experimental audio/video feature rows. The user's self-reported check-in remains.
 
+## Current extraction scope in this release
+
+The current experimental extractor reports:
+
+- Audio: RMS/loudness, speech-activity and pause ratio, pause count and duration summaries, estimated SNR, clipping fraction, duration, autocorrelation-based pitch median/variability when enough voiced frames exist, zero-crossing rate, spectral centroid/rolloff, and 13 mean MFCC coefficients.
+- Video: face visibility/size/position, lighting and sharpness, frame stability, eye-opening ratio and observed blink events, landmark geometry, iris-position proxies when refined iris landmarks are available, head-orientation proxies, and image-texture/edge descriptors.
+
+It does **not** currently provide a transcript, language identification, word-per-minute speech rate, validated jitter/shimmer/HNR, validated facial Action Units, or clinically validated eye tracking. Those values must remain unavailable rather than guessed or fabricated. The iris and head-pose values are geometric proxies affected by camera position and are not attention, emotion, or health labels. Posture is not measured by this face-only framing.
+
 ## Retention and privacy
 
 - Retention is **until the user deletes the recordings**.
