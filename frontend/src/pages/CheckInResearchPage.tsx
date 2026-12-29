@@ -342,6 +342,7 @@ export const CheckInResearchPage: React.FC = () => {
         <div className="mt-3 flex flex-wrap gap-2 text-xs">
           <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-200">Audio capture quality: {result.multimodal_quality?.audio_quality_score ?? '—'}%</span>
           <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-200">Video capture quality: {result.multimodal_quality?.video_quality_score ?? '—'}%</span>
+          <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-200">Signal report usability confidence: {result.multimodal_quality?.report_confidence ?? '—'}% · minimum 50%</span>
           <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-400">Required: 80% each</span>
         </div>
         <p className="mt-2 text-[11px] text-slate-500">Experimental pattern grouping — audio: {result.multimodal_quality?.pattern_classification?.audio || 'baseline building'} · video: {result.multimodal_quality?.pattern_classification?.video || 'baseline building'}</p>
