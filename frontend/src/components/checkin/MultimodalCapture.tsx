@@ -127,6 +127,13 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
   const [quality, setQuality] = useState<any>(null);
   const [error, setError] = useState('');
   const [status, setStatus] = useState('');
+  const [previewStream, setPreviewStream] = useState<MediaStream | null>(null);
+  const [audioLevel, setAudioLevel] = useState(0);
+  const videoPreviewRef = useRef<HTMLVideoElement | null>(null);
+  const previewStreamRef = useRef<MediaStream | null>(null);
+  const audioContextRef = useRef<AudioContext | null>(null);
+  const meterFrameRef = useRef<number | null>(null);
+  const meterLastUpdateRef = useRef(0);
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
@@ -143,8 +150,49 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
       }
       stopTracks(streamRef.current);
       streamRef.current = null;
+      stopTracks(previewStreamRef.current);
+      previewStreamRef.current = null;
+      audioContextRef.current?.close().catch(() => undefined);
+      if (meterFrameRef.current !== null) cancelAnimationFrame(meterFrameRef.current);
     };
   }, []);
+
+  useEffect(() => {
+    const video = videoPreviewRef.current;
+    if (video) {
+      video.srcObject = previewStream;
+      if (previewStream) void video.play().catch(() => undefined);
+    }
+    if (!previewStream) { setAudioLevel(0); return; }
+    const AudioContextConstructor = window.AudioContext || (window as typeof window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    if (!AudioContextConstructor) return;
+    const context = new AudioContextConstructor();
+    audioContextRef.current = context;
+    const analyser = context.createAnalyser();
+    analyser.fftSize = 512;
+    const source = context.createMediaStreamSource(previewStream);
+    source.connect(analyser);
+    const samples = new Uint8Array(analyser.fftSize);
+    const measure = (timestamp: number) => {
+      analyser.getByteTimeDomainData(samples);
+      let sum = 0;
+      for (const sample of samples) { const centered = (sample - 128) / 128; sum += centered * centered; }
+      const rms = Math.sqrt(sum / samples.length);
+      if (timestamp - meterLastUpdateRef.current >= 120) {
+        setAudioLevel(Math.min(100, Math.round(rms * 320)));
+        meterLastUpdateRef.current = timestamp;
+      }
+      meterFrameRef.current = requestAnimationFrame(measure);
+    };
+    measure(0);
+    return () => {
+      if (meterFrameRef.current !== null) cancelAnimationFrame(meterFrameRef.current);
+      source.disconnect();
+      analyser.disconnect();
+      context.close().catch(() => undefined);
+      if (audioContextRef.current === context) audioContextRef.current = null;
+    };
+  }, [previewStream]);
 
   const clearApproval = () => {
     setQuality(null);
@@ -172,22 +220,18 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
 
     setRequestingPermissions(true);
     setError('');
-    setStatus('Requesting microphone access…');
+    setStatus('Requesting camera and microphone access…');
     try {
-      const audioStream = await navigator.mediaDevices.getUserMedia({ audio: true, video: false });
-      stopTracks(audioStream);
-      if (!mounted.current || !consentRef.current) return;
-      setAudioPermission(true);
-
-      setStatus('Requesting camera access…');
-      const videoStream = await navigator.mediaDevices.getUserMedia({
-        audio: false,
-        video: { facingMode: 'user' }
+      const livePreview = await navigator.mediaDevices.getUserMedia({
+        audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
+        video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }
       });
-      stopTracks(videoStream);
-      if (!mounted.current || !consentRef.current) return;
+      if (!mounted.current || !consentRef.current) { stopTracks(livePreview); return; }
+      previewStreamRef.current = livePreview;
+      setPreviewStream(livePreview);
+      setAudioPermission(true);
       setVideoPermission(true);
-      setStatus('Camera and microphone access granted. You can now make both recordings.');
+      setStatus('Camera and microphone are ready. Check the live framing guide and microphone activity before recording.');
     } catch (permissionError) {
       setError(describeMediaError(permissionError));
       setStatus('');
@@ -222,9 +266,14 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
 
     let stream: MediaStream | null = null;
     try {
-      stream = await navigator.mediaDevices.getUserMedia(kind === 'audio'
-        ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }, video: false }
-        : { video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } }, audio: false });
+      const livePreview = previewStreamRef.current;
+      if (livePreview) {
+        stream = new MediaStream(livePreview.getTracks().filter(track => kind === 'audio' ? track.kind === 'audio' : track.kind === 'video').map(track => track.clone()));
+      } else {
+        stream = await navigator.mediaDevices.getUserMedia(kind === 'audio'
+          ? { audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false }, video: false }
+          : { video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24 } }, audio: false });
+      }
       streamRef.current = stream;
 
       const mimeType = supportedMimeType(kind);
@@ -307,6 +356,9 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
       setQuality(result);
       onQualityReady?.(result);
       onReady(result.analysis_token);
+      stopTracks(previewStreamRef.current);
+      previewStreamRef.current = null;
+      setPreviewStream(null);
       setStatus('Both recordings passed. Review the measurements below, then save your check-in.');
     } catch (validationError: any) {
       const detail = validationError?.response?.data?.detail;
@@ -340,6 +392,10 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
     if (recorder.current && recorder.current.state !== 'inactive') recorder.current.stop();
     stopTracks(streamRef.current);
     streamRef.current = null;
+    stopTracks(previewStreamRef.current);
+    previewStreamRef.current = null;
+    setPreviewStream(null);
+    setAudioLevel(0);
     recorder.current = null;
     chunks.current = [];
     setConsent(false);
@@ -362,7 +418,19 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-sky-300">Multimodal research · required consent for voice and face processing</p>
         <h3 className="mt-2 text-xl font-semibold text-white">A short guided recording</h3>
-        <p className="mt-2 text-sm leading-6 text-slate-300">Two short recordings help NUVYRA measure voice acoustics and visible facial movement over time. They are experimental signal measurements, not a diagnosis.</p>
+        <p className="mt-2 text-sm leading-6 text-slate-300">Two short recordings let NUVYRA calculate experimental voice-acoustic and visible-movement descriptors. These are not diagnoses and are kept separate from what you report about yourself.</p>
+      </div>
+
+      <div className="rounded-2xl border border-emerald-400/25 bg-emerald-400/5 p-4" role="status" aria-live="polite">
+        <div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-emerald-300/30 bg-emerald-300/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">Privacy status · Guided check-in</span><span className="text-[10px] text-emerald-100">Consent required</span></div>
+        <p className="mt-2 text-sm font-semibold text-white">Temporary media processing · numerical descriptors may be saved</p>
+        <ul className="mt-2 space-y-1 text-xs leading-5 text-slate-300">
+          <li>• Voice and video are sent to NUVYRA's authenticated service only after you consent.</li>
+          <li>• Raw recordings are not intentionally retained by this guided check-in workflow.</li>
+          <li>• Approved numerical descriptors and capture-quality metadata can be saved with this check-in.</li>
+          <li>• Video processing may use a short-lived temporary file; cleanup is attempted after processing. An abrupt server interruption can prevent cleanup.</li>
+        </ul>
+        <p className="mt-2 text-[10px] leading-4 text-slate-400">This disclosure applies only to the guided check-in. Files uploaded separately through the general Files area have different storage and retention behaviour.</p>
       </div>
 
       <div className="rounded-2xl border border-slate-700 bg-slate-900/70 p-4 space-y-2">
@@ -393,7 +461,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
             className="mt-1 accent-sky-400"
           />
           <span className="text-xs leading-5 text-slate-300">
-            I agree to NUVYRA processing these voice and face recordings to calculate experimental signal measurements. The recordings are sent to the authenticated service for temporary processing; this check-in workflow does not intentionally retain raw recordings. Approved numerical features and quality metadata may be saved with this check-in. I can withdraw consent before submission and delete saved modality measurements from the relevant check-in.
+            I agree to NUVYRA processing these voice and face recordings to calculate experimental signal measurements. The recordings are sent to the authenticated service for temporary processing. Raw recordings are not intentionally retained by this guided check-in, although a temporary video-processing file may remain if the server stops unexpectedly. Approved numerical descriptors and quality metadata may be saved with this check-in. I can withdraw consent before submission and delete saved modality measurements from the relevant check-in.
           </span>
         </label>
         <button
@@ -408,6 +476,23 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
           Microphone: {audioPermission ? 'permission granted' : 'permission not yet granted'} · Camera: {videoPermission ? 'permission granted' : 'permission not yet granted'}
         </p>
       </div>
+
+      {consent && previewStream && <div className="grid gap-3 sm:grid-cols-2">
+        <div className="rounded-2xl border border-slate-700 bg-slate-900/70 p-3">
+          <p className="mb-2 text-xs font-semibold text-slate-200">Live microphone check</p>
+          <div className="h-3 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-300 transition-[width] duration-100" style={{ width: audioLevel + '%' }} /></div>
+          <p className="mt-2 text-[10px] text-slate-400">{audioLevel < 3 ? 'Speak at your normal volume to check microphone activity.' : audioLevel > 75 ? 'Strong input detected; avoid speaking too close to the microphone.' : 'Microphone activity detected · relative level only, not a calibrated sound measurement.'}</p>
+        </div>
+        <div className="rounded-2xl border border-slate-700 bg-slate-900/70 p-3">
+          <p className="mb-2 text-xs font-semibold text-slate-200">Camera framing preview</p>
+          <div className="relative mx-auto max-w-xs overflow-hidden rounded-xl bg-slate-950 aspect-video">
+            <video ref={videoPreviewRef} autoPlay muted playsInline className="h-full w-full object-cover" />
+            <div aria-hidden="true" className="pointer-events-none absolute inset-[12%_25%] rounded-[45%] border-2 border-dashed border-emerald-300/90" />
+            <span className="absolute bottom-2 left-2 rounded bg-slate-950/75 px-2 py-1 text-[9px] text-white">Keep your face inside the guide</span>
+          </div>
+          <p className="mt-2 text-[10px] text-slate-400">This is a positioning guide, not automated face detection. No live face classification is performed in the browser.</p>
+        </div>
+      </div>}
 
       <div className="grid sm:grid-cols-2 gap-3">
         <div className="rounded-2xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">

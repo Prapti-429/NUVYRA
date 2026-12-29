@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { aiService, AIAnalysisResponse } from '../services/aiService';
 import { InfoButton } from '../components/common/InfoButton';
@@ -11,7 +11,8 @@ const PHYSICAL: Record<AppLanguage, string[]> = {
   French: ['À l’aise', 'Raideur musculaire', 'Sensation de tremblement', 'Faiblesse physique', 'Douleur/inconfort', 'Essoufflement', 'Autre'],
   Bengali: ['স্বস্তিতে', 'পেশিতে শক্তভাব', 'কাঁপার অনুভূতি', 'শারীরিক দুর্বলতা', 'ব্যথা/অস্বস্তি', 'শ্বাসকষ্ট', 'অন্যান্য'],
   Marathi: ['आरामदायक', 'स्नायूंमध्ये कडकपणा', 'कंप जाणवणे', 'शारीरिक अशक्तपणा', 'वेदना/अस्वस्थता', 'श्वास घेण्यास त्रास', 'इतर'],
-  Telugu: ['సౌకర్యంగా ఉంది', 'కండరాల బిగుతు', 'వణుకు అనుభూతి', 'శారీరక బలహీనత', 'నొప్పి/అసౌకర్యం', 'శ్వాస తీసుకోవడంలో ఇబ్బంది', 'ఇతర']
+  Telugu: ['సౌకర్యంగా ఉంది', 'కండరాల బిగుతు', 'వణుకు అనుభూతి', 'శారీరక బలహీనత', 'నొప్పి/అసౌకర్యం', 'శ్వాస తీసుకోవడంలో ఇబ్బంది', 'ఇతర'],
+  Tamil: ['சௌகரியமாக உள்ளது', 'தசை இறுக்கம்', 'நடுக்கம் போன்ற உணர்வு', 'உடல் பலவீனம்', 'வலி/அசௌகரியம்', 'மூச்சுத்திணறல்', 'மற்றவை']
 };
 const PHYSICAL_OPTIONS_EN = ['Comfortable', 'Muscle stiffness', 'Tremor sensation', 'Physical weakness', 'Pain/discomfort', 'Shortness of breath', 'Other'];
 const OBS: Record<AppLanguage, string[]> = {
@@ -20,7 +21,8 @@ const OBS: Record<AppLanguage, string[]> = {
   French: ['Fatigue vocale', 'Raideur musculaire', 'Sensation de tremblement', 'Brouillard mental', 'Perturbation du sommeil'],
   Bengali: ['কণ্ঠে চাপ', 'পেশিতে শক্তভাব', 'কাঁপার অনুভূতি', 'মনোযোগে ঝাপসাভাব', 'ঘুমের ব্যাঘাত'],
   Marathi: ['आवाजात ताण', 'स्नायूंमध्ये कडकपणा', 'कंप जाणवणे', 'विचारांत धूसरपणा', 'झोपेत बदल'],
-  Telugu: ['గొంతులో ఒత్తిడి', 'కండరాల బిగుతు', 'వణుకు అనుభూతి', 'మనసు మబ్బుగా ఉండటం', 'నిద్రలో మార్పు']
+  Telugu: ['గొంతులో ఒత్తిడి', 'కండరాల బిగుతు', 'వణుకు అనుభూతి', 'మనసు మబ్బుగా ఉండటం', 'నిద్రలో మార్పు'],
+  Tamil: ['குரல் சிரமம்', 'தசை இறுக்கம்', 'நடுக்கம் போன்ற உணர்வு', 'மனத் தெளிவின்மை', 'தூக்கத்தில் இடையூறு']
 };
 const MOODS = [
   { key: 'better', title: 'Better than usual', icon: '↗', hint: 'Today feels easier' },
@@ -56,6 +58,16 @@ export const CheckInResearchPage: React.FC = () => {
   const [deletingMedia, setDeletingMedia] = useState(false);
   const [multimodalToken, setMultimodalToken] = useState<string | null>(null);
   const [multimodalQuality, setMultimodalQuality] = useState<any>(null);
+  const [baselineCount, setBaselineCount] = useState(0);
+  const [baselineLoading, setBaselineLoading] = useState(true);
+
+  useEffect(() => {
+    let active = true;
+    aiService.history(90).then(history => {
+      if (active) setBaselineCount(Number(history?.baseline_observations ?? history?.items?.length ?? 0));
+    }).catch(() => undefined).finally(() => { if (active) setBaselineLoading(false); });
+    return () => { active = false; };
+  }, []);
 
   const physicalLabels = PHYSICAL[language] || PHYSICAL.English;
   const observationLabels = OBS[language] || OBS.English;
@@ -110,6 +122,7 @@ export const CheckInResearchPage: React.FC = () => {
         multimodal_quality_token: multimodalToken
       });
       setResult(response);
+      setBaselineCount(Number(response.baseline_observations ?? baselineCount + 1));
     } catch (e: any) {
       if (e?.status === 401) navigate('/login');
       else setError(e?.message || 'NUVYRA could not save this check-in. Please review your answers and try again.');
@@ -149,6 +162,11 @@ export const CheckInResearchPage: React.FC = () => {
       <div className="mt-3 flex flex-wrap gap-2"><span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-[10px] text-slate-300">Voice quality ≥ 80%</span><span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-[10px] text-slate-300">Video quality ≥ 80%</span><span className="rounded-full border border-slate-700 bg-slate-900/70 px-3 py-1 text-[10px] text-slate-300">Research-only measurements</span></div>
     </section>
 
+    <section className="rounded-2xl border border-teal-400/20 bg-teal-400/5 px-4 py-4 sm:px-5">
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-teal-100">Calibrating your personal baseline</p><p className="mt-1 text-xs text-slate-400">{baselineCount >= 5 ? 'Your initial five-check-in calibration is complete. Keep logging to build a richer history.' : 'Each saved check-in adds another point to your personal reference. There is no need to rush.'}</p></div><strong className="text-sm tabular-nums text-teal-200">{baselineLoading ? 'Loading…' : baselineCount >= 5 ? 'Baseline ready' : 'Check-in ' + (baselineCount + 1) + ' of 5'}</strong></div>
+      <div className="mt-3 grid grid-cols-5 gap-2" aria-label={baselineCount + ' of 5 baseline check-ins saved'}>{[1,2,3,4,5].map(day => <div key={day} className={'h-2 rounded-full ' + (day <= baselineCount ? 'bg-teal-300' : 'bg-slate-700')} />)}</div>
+      <p className="mt-2 text-[10px] text-slate-500">{Math.min(baselineCount, 5)} of 5 initial check-ins saved · This is a product calibration milestone, not a clinical validation threshold.</p>
+    </section>
     {error && <div role="alert" className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-sm text-amber-200">{error}</div>}
 
     {step === 1 && !result && <section className="space-y-5">
@@ -249,9 +267,14 @@ export const CheckInResearchPage: React.FC = () => {
       <div className="grid sm:grid-cols-2 gap-3"><button type="button" onClick={() => setStep(1)} className="rounded-2xl border border-slate-700 py-3 text-sm font-semibold text-slate-200">Back to edit</button><button type="button" disabled={loading || !multimodalToken} onClick={analyze} className="rounded-2xl bg-gradient-to-r from-sky-400 to-teal-300 py-3 text-sm font-semibold text-slate-950 disabled:opacity-50">{loading ? 'Processing approved measurements…' : multimodalToken ? 'Save check-in' : 'Complete both recording quality checks first'}</button></div>
     </section>}
 
+    {result && <section className="rounded-2xl border border-teal-400/25 bg-teal-400/5 p-4">
+      <p className="text-sm font-semibold text-teal-100">Your check-in has been saved</p>
+      <p className="mt-1 text-xs leading-5 text-slate-300">{sleepHours !== null ? 'You recorded ' + sleepHours + ' hours of sleep in this saved entry.' : 'Your reflections and selected context are now part of your saved history.'}{physical ? ' You also noted: ' + physical + '.' : ''}{observations.length ? ' Other observations: ' + observations.join(', ') + '.' : ''}</p>
+      <p className="mt-2 text-[10px] text-slate-500">This reflects only the information saved in this check-in. NUVYRA will not label it your best or worst without a comparable saved history.</p>
+    </section>}
     {result && <section className="space-y-5">
       <div className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7">
-        <h3 className="font-semibold text-white">What you shared today</h3>
+        <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-white">What You Reported</h3><span className="rounded-full border border-sky-400/30 bg-sky-400/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-sky-200">Self-reported</span></div>
         <p className="mt-1 text-xs text-slate-400">Your overall feeling and physical-comfort choice are kept as context. They are not turned into numeric index inputs.</p>
         <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 gap-3">
           {[['Overall feeling',MOODS.find(item=>item.key===mood)?.title||'Not provided'],['Fatigue',fatigue===null?'Not answered':`${fatigue}/5`],['Energy',energy===null?'Not answered':`${energy}/5`],['Sleep',`${sleep===null?'Not answered':`${sleep}/5`}${sleepHours === null ? '' : ` · ${sleepHours}h`}`],['Stress',stress===null?'Not answered':`${stress}/5`],['Concentration',concentration===null?'Not answered':`${concentration}/5`],['Physical comfort',physical||'Not provided'],['Waking during night',(awakenings === null ? 'Not provided' : String(awakenings))]].map(([label,value])=><div key={label} className="rounded-2xl bg-slate-950/60 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">{label}</p><p className="mt-2 text-sm font-medium text-white">{value}</p></div>)}
@@ -261,6 +284,10 @@ export const CheckInResearchPage: React.FC = () => {
         <p className="text-[11px] uppercase tracking-[0.18em] text-teal-300">Check-in saved</p>
         <h2 className="mt-2 text-xl font-semibold">Your personal picture</h2>
         <p className="mt-2 text-sm leading-6 text-slate-300">{result.explanation}</p>
+        <div className="mt-3 rounded-xl border border-sky-400/20 bg-sky-400/5 p-3">
+          <p className="text-xs font-semibold text-sky-100">What this AI result actually uses</p>
+          <p className="mt-1 text-xs leading-5 text-slate-300">The numerical index is calculated from five self-reported ratings: fatigue, energy, sleep quality, stress and concentration. Voice/video descriptors are analyzed separately and do not change this score. Uploaded documents and verified laboratory values are background context only; they are not score inputs.</p>
+        </div>
         <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div className="rounded-2xl bg-slate-950/60 p-4"><p className="text-[10px] uppercase tracking-wider text-slate-500">Personal reference</p><b className="mt-2 block text-lg text-white">{result.baseline_observations >= 5 ? 'Ready' : 'Building'}</b></div>
           <div className="rounded-2xl bg-slate-950/60 p-4"><p className="text-[10px] uppercase tracking-wider text-slate-500">Core reflections supplied</p><b className="mt-2 block text-lg text-white">{Math.round(result.data_quality_score * 5)} of 5</b><p className="mt-1 text-[10px] text-slate-500">Completeness only — not accuracy</p></div>
@@ -275,14 +302,14 @@ export const CheckInResearchPage: React.FC = () => {
       </div>}
 
       <section className="rounded-3xl border border-sky-500/20 bg-[#101b2b] p-5 sm:p-7">
-        <h3 className="font-semibold text-white">Measured voice and visual features</h3>
-        <p className="mt-1 text-xs leading-5 text-slate-400">These are experimental signal descriptors, reported separately from your self-reported personal-pattern index. A baseline comparison appears only after at least three compatible earlier measurements.</p>
+        <div className="flex flex-wrap items-center gap-2"><h3 className="font-semibold text-white">Personal Pattern Experiment</h3><span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-200">Experimental Signals</span></div>
+        <p className="mt-1 text-xs leading-5 text-slate-300">Voice and visual descriptors are an exploratory research layer, not a medical measurement. They are not your reported symptoms, verified laboratory results, or a diagnosis. Lighting, camera position, background noise, language, device quality, and ordinary day-to-day variation can affect them. A baseline comparison appears only after at least three compatible earlier measurements.</p>
         <div className="mt-3 flex flex-wrap gap-2 text-xs">
           <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-200">Audio capture quality: {result.multimodal_quality?.audio_quality_score ?? '—'}%</span>
           <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-200">Video capture quality: {result.multimodal_quality?.video_quality_score ?? '—'}%</span>
           <span className="rounded-full border border-slate-700 bg-slate-950/60 px-3 py-2 text-slate-400">Required: 80% each</span>
         </div>
-        <p className="mt-2 text-[11px] text-slate-500">Pattern classification — audio: {result.multimodal_quality?.pattern_classification?.audio || 'baseline building'} · video: {result.multimodal_quality?.pattern_classification?.video || 'baseline building'}</p>
+        <p className="mt-2 text-[11px] text-slate-500">Experimental pattern grouping — audio: {result.multimodal_quality?.pattern_classification?.audio || 'baseline building'} · video: {result.multimodal_quality?.pattern_classification?.video || 'baseline building'}</p>
         <div className="mt-4 grid sm:grid-cols-2 gap-2">
           {result.features.filter(feature => ['acoustic', 'facial_visual'].includes(feature.category)).map(feature => (
             <div key={feature.name} className="rounded-xl border border-slate-800 bg-slate-950/60 p-3">
@@ -292,7 +319,7 @@ export const CheckInResearchPage: React.FC = () => {
             </div>
           ))}
         </div>
-        <p className="mt-3 text-[11px] leading-5 text-slate-500">Unavailable measurements are omitted, never replaced with zero. These features do not establish a diagnosis or a medical conclusion.</p>
+        <p className="mt-3 text-[11px] leading-5 text-slate-500">Unavailable measurements are omitted, never replaced with zero. These experimental features must not be used to diagnose, screen for, or rule out a medical condition. They can be affected by recording conditions and should be interpreted only as exploratory changes in a person's own data.</p>
       </section>
       <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 flex flex-wrap items-center justify-between gap-3">
         <div><p className="text-sm font-semibold text-white">Voice and video measurements</p><p className="mt-1 text-xs text-slate-400">Delete the saved experimental features for this check-in. Raw recordings are not retained by this workflow.</p></div>

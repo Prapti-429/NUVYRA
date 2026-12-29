@@ -14,6 +14,7 @@ const ClinicalWorkspacePage=lazy(()=>import('../pages/ClinicalWorkspacePage').th
 const PartnerWorkspacePage=lazy(()=>import('../pages/PartnerWorkspacePage').then(m=>({default:m.PartnerWorkspacePage})));
 const CheckInPage=lazy(()=>import('../pages/CheckInResearchPage').then(m=>({default:m.CheckInResearchPage})));
 const ReportsPage=lazy(()=>import('../pages/ReportsPage').then(m=>({default:m.ReportsPage})));
+const VisitPrepPage=lazy(()=>import('../pages/VisitPrepPage').then(m=>({default:m.VisitPrepPage})));
 const PastHistoryPage=lazy(()=>import('../pages/PastHistoryPage').then(m=>({default:m.PastHistoryPage})));
 const NotificationsPage=lazy(()=>import('../pages/NotificationsPage').then(m=>({default:m.NotificationsPage})));
 const SettingsPage=lazy(()=>import('../pages/SettingsPage').then(m=>({default:m.SettingsPage})));
@@ -64,6 +65,7 @@ const router=createBrowserRouter([
       {path:'partner-workspace',element:<ProtectedRoute allowedRoles={['administrator']}>{lazyElement(PartnerWorkspacePage)}</ProtectedRoute>},
       {path:'check-in',element:<ProtectedRoute allowedRoles={['patient']}>{lazyElement(CheckInPage)}</ProtectedRoute>},
       {path:'reports',element:<ProtectedRoute allowedRoles={['patient']}>{lazyElement(ReportsPage)}</ProtectedRoute>},
+      {path:'visit-prep',element:<ProtectedRoute allowedRoles={['patient']}>{lazyElement(VisitPrepPage)}</ProtectedRoute>},
       {path:'past-history',element:<ProtectedRoute allowedRoles={['patient']}>{lazyElement(PastHistoryPage)}</ProtectedRoute>},
       {path:'notifications',element:<ProtectedRoute allowedRoles={['patient']}>{lazyElement(NotificationsPage)}</ProtectedRoute>},
       {path:'profile',element:lazyElement(ProfilePage)},
