@@ -258,7 +258,7 @@ export const CheckInResearchPage: React.FC = () => {
         {multimodalQuality?.quality_passed && <div className="rounded-2xl border border-teal-400/30 bg-teal-400/5 p-4 space-y-4">
           <div>
             <div className="flex flex-wrap items-center gap-2"><h3 className="text-sm font-semibold text-white">2. Experimental signal descriptors</h3><span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-2 py-1 text-[9px] font-semibold uppercase tracking-wider text-amber-100">Beta · Non-Diagnostic</span></div>
-            <p className="mt-1 text-xs leading-5 text-slate-400">These values were extracted by the server from the recordings you just submitted for quality review. They are experimental signal descriptors, not diagnoses. Raw recordings are not displayed or retained by this workflow.</p>
+            <p className="mt-1 text-xs leading-5 text-slate-400">These values were extracted by the server from the recordings you just submitted for quality review. They are experimental signal descriptors, not diagnoses. Raw recordings are not saved as persistent records; video decoding uses a short-lived temporary staging file that is cleaned up after analysis.</p>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div className="rounded-xl bg-slate-950/70 p-3"><p className="text-[10px] uppercase text-slate-500">Voice capture quality</p><p className="mt-1 text-xl font-semibold text-teal-200">{multimodalQuality.audio?.quality_score ?? '—'}%</p></div>
