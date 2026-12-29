@@ -375,14 +375,6 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, la
     }
   };
 
-  const redo = (kind: CaptureKind) => {
-    if (kind === 'audio') setAudioFile(null);
-    else setVideoFile(null);
-    clearApproval();
-    setError('');
-    setStatus('');
-  };
-
   const withdrawConsent = () => {
     consentRef.current = false;
     if (recordingTimerRef.current !== null) window.clearTimeout(recordingTimerRef.current);
@@ -415,7 +407,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, la
       <div>
         <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-sky-300">Multimodal research · required consent for voice and face processing</p>
         <h3 className="mt-2 text-xl font-semibold text-white">A short guided recording</h3>
-        <p className="mt-2 text-sm leading-6 text-slate-300">Two short recordings let NUVYRA calculate experimental voice-acoustic and visible-movement descriptors. These are not diagnoses and are kept separate from what you report about yourself.</p>
+        <p className="mt-2 text-sm leading-6 text-slate-300">One synchronized voice-and-camera recording lets NUVYRA calculate experimental acoustic and facial-landmark-derived descriptors. These are not diagnoses and are kept separate from what you report about yourself.</p>
       </div>
 
       <div className="rounded-2xl border border-emerald-400/25 bg-emerald-400/5 p-4" role="status" aria-live="polite">
@@ -423,9 +415,9 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, la
         <p className="mt-2 text-sm font-semibold text-white">Temporary media processing · numerical descriptors may be saved</p>
         <ul className="mt-2 space-y-1 text-xs leading-5 text-slate-300">
           <li>• Voice and video are sent to NUVYRA's authenticated service only after you consent.</li>
-          <li>• Raw recordings are not intentionally retained by this guided check-in workflow.</li>
-          <li>• Approved numerical descriptors and capture-quality metadata can be saved with this check-in.</li>
-          <li>• Video processing may use a short-lived temporary file; cleanup is attempted after processing. An abrupt server interruption can prevent cleanup.</li>
+          <li>• Raw audio and video are not stored in the database or object storage.</li>
+          <li>• Audio is processed in memory; the video decoder uses a short-lived temporary staging file with cleanup after processing.</li>
+          <li>• An abrupt server interruption can interrupt temporary-file cleanup. Only approved numerical descriptors and quality metadata may be saved.</li>
         </ul>
         <p className="mt-2 text-[10px] leading-4 text-slate-400">This disclosure applies only to the guided check-in. Files uploaded separately through the general Files area have different storage and retention behaviour.</p>
       </div>
@@ -532,6 +524,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, la
               {quality[key]?.reasons?.map((reason: string) => <p key={reason} className="mt-1 text-xs text-amber-200">• {reason}</p>)}
             </div>
           ))}
+        </div>
         </div>
       )}
 
