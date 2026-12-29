@@ -17,6 +17,14 @@ const PROMPTS: Record<string, string> = {
   Tamil: "எனது ஆற்றல், தூக்கம் மற்றும் ஒட்டுமொத்த நலத்தைப் பற்றி கவனிக்க இந்த அமைதியான தருணத்தை எடுத்துக்கொள்கிறேன்; இதனால் எனது தனிப்பட்ட உடல்நலப் போக்குகளைத் தெளிவாகக் கண்காணிக்க முடியும்.",
   Telugu: "నా శక్తి, నిద్ర మరియు మొత్తం సౌకర్యాన్ని గమనించడానికి నేను ఈ ప్రశాంతమైన క్షణాన్ని తీసుకుంటున్నాను, తద్వారా నా వ్యక్తిగత ఆరోగ్య ధోరణులను స్పష్టంగా అనుసరించగలను."
 };
+const DAY_INTROS: Record<string, string> = {
+  English: "Today is {day}.",
+  Hindi: "आज {day} है।",
+  Marathi: "आज {day} आहे.",
+  Bengali: "আজ {day}।",
+  Tamil: "இன்று {day}.",
+  Telugu: "ఈ రోజు {day}."
+};
 const LOCALES: Record<string, string> = { English: 'en-IN', Hindi: 'hi-IN', Marathi: 'mr-IN', Bengali: 'bn-IN', Tamil: 'ta-IN', Telugu: 'te-IN' };
 
 function stopTracks(stream: MediaStream | null) {
@@ -492,7 +500,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, la
       <div className="rounded-2xl border border-slate-700 bg-slate-900/60 p-4 space-y-3">
         <div className="flex items-center justify-between gap-3"><h4 className="font-semibold text-white">Synchronized capture · 12 seconds</h4><span className="text-xs text-teal-200">{recording ? 'Recording both' : 'Voice + camera required'}</span></div>
         <p className="text-xs leading-5 text-slate-400">Read this prompt naturally while looking toward the camera. The microphone and front camera start together and stop automatically after 12 seconds.</p>
-        <blockquote className="rounded-xl border border-slate-700 bg-slate-950/70 p-4 text-sm leading-6 text-slate-100">“Today is {new Intl.DateTimeFormat(LOCALES[language] || 'en-IN', { weekday: 'long' }).format(new Date())}. {PROMPTS[language] || PROMPTS.English}”</blockquote>
+        <blockquote className="rounded-xl border border-slate-700 bg-slate-950/70 p-4 text-sm leading-6 text-slate-100">“{(DAY_INTROS[language] || DAY_INTROS.English).replace('{day}', new Intl.DateTimeFormat(LOCALES[language] || 'en-IN', { weekday: 'long' }).format(new Date()))} {PROMPTS[language] || PROMPTS.English}”</blockquote>
         <p className="text-xs text-slate-300">{audioFile && videoFile ? 'Both recordings prepared' : 'Both recordings are required; they are captured in one synchronized session.'}</p>
         {recording === 'both'
           ? <button type="button" onClick={stop} className="w-full rounded-xl border border-rose-400/40 bg-rose-500/20 py-3 text-sm font-semibold text-rose-100">Stop capture</button>
