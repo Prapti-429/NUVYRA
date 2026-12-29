@@ -49,6 +49,11 @@ export const SettingsPage: React.FC = () => {
         </div>
         <p className="text-[11px] leading-5 text-slate-400">Important: files uploaded separately through the general Files feature follow a different storage path and may be retained. Do not treat this guided check-in privacy description as applying to those uploads.</p>
       </div>
+      <section className="rounded-2xl border border-amber-400/20 bg-amber-400/5 p-5 space-y-2">
+        <div className="flex flex-wrap items-center gap-2"><h2 className="text-base font-bold text-white">Family caregiving profiles</h2><span className="rounded-full border border-amber-300/30 bg-amber-300/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-amber-200">Not available yet</span></div>
+        <p className="text-xs leading-5 text-slate-300">Your check-ins, history and AI comparisons currently belong to your signed-in account. NUVYRA does not yet create separate, independently stored profiles for a parent, grandparent or other family member. Please do not mix another person's health information into your own profile.</p>
+        <p className="text-[11px] leading-5 text-slate-400">A safe family mode needs separate subject profiles, explicit caregiver permission, and strict separation of check-ins, files, laboratory records, reminders and AI baselines. A simple local label would not protect those records, so NUVYRA will not pretend that it does.</p>
+      </section>
       <div className="rounded-2xl bg-[#111827] border border-slate-800 p-6 space-y-6 divide-y divide-slate-800">
         <div className="flex items-center justify-between pt-2">
           <div className="flex items-center gap-2"><div><h3 className="text-sm font-medium text-white">Anonymized Telemetry Identifier</h3><p className="text-xs text-slate-500">Unique subject code used in research data exports</p></div><InfoButton title="Telemetry identifier">This is a project identifier used to connect your longitudinal measurements. It is not a medical diagnosis or score.</InfoButton></div>
