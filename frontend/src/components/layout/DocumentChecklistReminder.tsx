@@ -39,7 +39,12 @@ export const DocumentChecklistReminder: React.FC = () => {
     }
   }, []);
 
-  useEffect(() => {\n    void load();\n    const refresh = () => { void load(); };\n    window.addEventListener('nuvyra:documents-updated', refresh);\n    return () => window.removeEventListener('nuvyra:documents-updated', refresh);\n  }, [load]);
+  useEffect(() => {
+    void load();
+    const refresh = () => { void load(); };
+    window.addEventListener('nuvyra:documents-updated', refresh);
+    return () => window.removeEventListener('nuvyra:documents-updated', refresh);
+  }, [load]);
 
   const act = async (item: ChecklistItem, action: string) => {
     setSaving(item.item_key);
