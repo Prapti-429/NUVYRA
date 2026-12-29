@@ -213,6 +213,12 @@ def delete_multimodal_features(
     check_in = db.scalar(select(DailyCheckIn).where(DailyCheckIn.id == check_in_id, DailyCheckIn.user_id == current_user.id))
     if check_in is None:
         raise HTTPException(status_code=404, detail="Check-in not found.")
+    for model in (AudioRecording, VideoRecording):
+        row = db.scalar(select(model).where(model.check_in_id == check_in_id))
+        if row:
+            if row.storage_path:
+                delete_original_recording(row.storage_path)
+            db.delete(row)
     db.query(BiomarkerFeature).filter(BiomarkerFeature.check_in_id == check_in_id,
         BiomarkerFeature.source_modality.in_(["audio", "video"])).delete(synchronize_session=False)
     score_row = db.scalar(select(HealthStabilityScore).where(HealthStabilityScore.check_in_id == check_in_id))
@@ -226,7 +232,7 @@ def delete_multimodal_features(
     metadata.pop("multimodal_token_jti", None)
     check_in.extra_metadata = metadata
     db.commit()
-    return {"deleted": True, "message": "Stored experimental audio/video measurements were deleted. Raw recordings are not retained by this workflow."}
+    return {"deleted": True, "message": "Original audio/video recordings and derived experimental measurements were deleted for this check-in."}
 
 
 @router.get("/history", status_code=status.HTTP_200_OK)
@@ -260,3 +266,27 @@ def multimodal_history(
         })
     return {"items": items, "count": len(items), "quality_threshold": QUALITY_THRESHOLD,
             "note": "Experimental within-person observations only; not medical conclusions."}
+
+
+@router.get("/{check_in_id}/recordings", status_code=status.HTTP_200_OK)
+def get_recording_links(
+    check_in_id: UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    """Return short-lived private links only after verifying check-in ownership."""
+    check_in = db.scalar(select(DailyCheckIn).where(
+        DailyCheckIn.id == check_in_id, DailyCheckIn.user_id == current_user.id
+    ))
+    if check_in is None:
+        raise HTTPException(status_code=404, detail="Check-in not found.")
+    recordings = {}
+    for modality, model in (("audio", AudioRecording), ("video", VideoRecording)):
+        row = db.scalar(select(model).where(model.check_in_id == check_in_id))
+        if row and row.storage_path:
+            recordings[modality] = {
+                "url": signed_recording_url(row.storage_path, 60),
+                "filename": row.filename, "mime_type": row.mime_type,
+                "created_at": row.created_at.isoformat(),
+            }
+    return {"check_in_id": str(check_in_id), "recordings": recordings, "url_expires_in_seconds": 60}
