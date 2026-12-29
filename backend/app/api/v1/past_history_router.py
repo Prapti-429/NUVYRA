@@ -372,6 +372,20 @@ async def upload_medical_document(document_type: str = Form(...), file: UploadFi
     analysis["extracted_character_count"] = len(text)
     analysis["review_note"] = "Extracted values are unverified candidates. Compare every test name, value, unit, date and reference interval with the original report before asking NUVYRA to explain it. The original report is the source of truth." if text else "No readable text was extracted. Review the original document manually."
     doc=MedicalDocument(user_id=current_user.id,document_type=document_type,filename=filename,mime_type=mime,extracted_text=text[:200_000] or None,analysis=analysis); db.add(doc); db.flush()
+    normalized_type = document_type.lower().strip()
+    for key, config in DOCUMENT_CHECKLIST.items():
+        if normalized_type in config["document_types"]:
+            checklist = db.scalar(select(DocumentChecklistStatus).where(
+                DocumentChecklistStatus.user_id == current_user.id,
+                DocumentChecklistStatus.item_key == key,
+            ))
+            if checklist is None:
+                checklist = DocumentChecklistStatus(user_id=current_user.id, item_key=key)
+                db.add(checklist)
+            checklist.status = "uploaded"
+            checklist.document_id = doc.id
+            checklist.snoozed_until = None
+            checklist.updated_at = datetime.now(timezone.utc)
     mentioned=set(analysis.get("detected_tests",[])) | set((analysis.get("ai_analysis") or {}).get("mentioned_tests",[]))
     if document_type.lower()=="prescription":
         for test in sorted(mentioned): db.add(HealthReminder(user_id=current_user.id,title=f"Check report: {test}",message=f"Your uploaded document mentions {test}. If your clinician asked you to complete this, upload the latest result so NUVYRA can keep your record organized.",due_date=date.today()+timedelta(days=30),source_document_id=doc.id))
