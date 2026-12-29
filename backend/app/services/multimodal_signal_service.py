@@ -149,7 +149,7 @@ def analyze_video(data: bytes) -> dict[str, Any]:
         height = int(cap.get(cv2.CAP_PROP_FRAME_HEIGHT) or 0)
         duration = count / fps if fps > 0 else 0
         face_mesh = mp.solutions.face_mesh.FaceMesh(static_image_mode=False, max_num_faces=1, refine_landmarks=True, min_detection_confidence=0.55, min_tracking_confidence=0.55)
-        face_ratios, centers, brightness, sharpness, textures, symmetry, eye_ratios, orientations, regional_texture, geometry, line_density, line_contrast, regional_line_density = [], [], [], [], [], [], [], [], [], [], [], [], []
+        face_ratios, centers, brightness, sharpness, textures, symmetry, eye_ratios, orientations, regional_texture, geometry, line_density, line_contrast, regional_line_density, gaze_horizontal, gaze_vertical, head_pose_proxies = [], [], [], [], [], [], [], [], [], [], [], [], [], [], [], []
         sampled = 0
         processed = 0
         sample_every = max(1, int(max(fps, 1) / 12))
@@ -181,6 +181,27 @@ def analyze_video(data: bytes) -> dict[str, Any]:
                 pts = np.array([[lm[i].x, lm[i].y] for i in ids])
                 return (np.linalg.norm(pts[1]-pts[5]) + np.linalg.norm(pts[2]-pts[4])) / max(2*np.linalg.norm(pts[0]-pts[3]), 1e-8)
             eye_ratios.append((ear([33,160,158,133,153,144]) + ear([362,385,387,263,373,380]))/2)
+            # Refined MediaPipe iris landmarks provide only approximate gaze-position
+            # proxies; they are not eye-tracking measurements or attention labels.
+            if len(lm) > 477:
+                right_iris = np.mean([[lm[i].x, lm[i].y] for i in range(468, 473)], axis=0)
+                left_iris = np.mean([[lm[i].x, lm[i].y] for i in range(473, 478)], axis=0)
+                right_width = max(abs(lm[33].x - lm[133].x), 1e-8)
+                left_width = max(abs(lm[362].x - lm[263].x), 1e-8)
+                gaze_horizontal.append(float((right_iris[0] - (lm[33].x + lm[133].x) / 2) / right_width
+                                              + (left_iris[0] - (lm[362].x + lm[263].x) / 2) / left_width) / 2)
+                eye_line_y = (lm[33].y + lm[133].y + lm[362].y + lm[263].y) / 4
+                gaze_vertical.append(float(((right_iris[1] + left_iris[1]) / 2 - eye_line_y) / face_height))
+            eye_dx = lm[263].x - lm[33].x
+            eye_dy = lm[263].y - lm[33].y
+            eye_span = max(math.hypot(eye_dx, eye_dy), 1e-8)
+            eye_mid_x = (lm[33].x + lm[263].x) / 2
+            eye_mid_y = (lm[33].y + lm[263].y) / 2
+            head_pose_proxies.append((
+                float((lm[1].x - eye_mid_x) / eye_span),
+                float((lm[1].y - eye_mid_y) / face_height),
+                float(math.degrees(math.atan2(eye_dy, eye_dx)))
+            ))
             pairs = [(33,263),(133,362),(61,291),(78,308),(10,152),(234,454)]
             center_x = lm[1].x
             symmetry_error = np.mean([abs((lm[left].x-center_x) + (lm[right].x-center_x)) + abs(lm[left].y-lm[right].y) for left,right in pairs])
@@ -241,6 +262,11 @@ def analyze_video(data: bytes) -> dict[str, Any]:
             "video_laplacian_sharpness": mean_sharpness, "video_frame_stability": stability,
             "video_eye_opening_ratio_mean": float(np.mean(eye_ratios)) if eye_ratios else None,
             "video_eye_opening_variability": float(np.std(eye_ratios)) if len(eye_ratios)>1 else None,
+            "video_iris_horizontal_position_proxy": float(np.mean(gaze_horizontal)) if gaze_horizontal else None,
+            "video_iris_vertical_position_proxy": float(np.mean(gaze_vertical)) if gaze_vertical else None,
+            "video_head_yaw_proxy": float(np.mean([p[0] for p in head_pose_proxies])) if head_pose_proxies else None,
+            "video_head_pitch_proxy": float(np.mean([p[1] for p in head_pose_proxies])) if head_pose_proxies else None,
+            "video_head_roll_proxy_degrees": float(np.mean([p[2] for p in head_pose_proxies])) if head_pose_proxies else None,
             "video_blink_events_observed": blink_events if len(eye_ratios)>1 else None,
             "video_blink_events_per_minute": blink_events * 60 / duration_safe if len(eye_ratios)>1 else None,
             "video_head_displacement_mean": float(np.mean(displacements)) if displacements else None,
