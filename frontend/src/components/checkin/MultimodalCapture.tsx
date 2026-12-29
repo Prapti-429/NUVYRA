@@ -133,6 +133,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
   const previewStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const meterFrameRef = useRef<number | null>(null);
+  const meterLastUpdateRef = useRef(0);
   const recorder = useRef<MediaRecorder | null>(null);
   const chunks = useRef<Blob[]>([]);
   const streamRef = useRef<MediaStream | null>(null);
@@ -172,12 +173,15 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
     const source = context.createMediaStreamSource(previewStream);
     source.connect(analyser);
     const samples = new Uint8Array(analyser.fftSize);
-    const measure = () => {
+    const measure = (timestamp: number) => {
       analyser.getByteTimeDomainData(samples);
       let sum = 0;
       for (const sample of samples) { const centered = (sample - 128) / 128; sum += centered * centered; }
       const rms = Math.sqrt(sum / samples.length);
-      setAudioLevel(Math.min(100, Math.round(rms * 320)));
+      if (timestamp - meterLastUpdateRef.current >= 120) {
+        setAudioLevel(Math.min(100, Math.round(rms * 320)));
+        meterLastUpdateRef.current = timestamp;
+      }
       meterFrameRef.current = requestAnimationFrame(measure);
     };
     measure();
@@ -216,7 +220,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
 
     setRequestingPermissions(true);
     setError('');
-    setStatus('Requesting microphone access…');
+    setStatus('Requesting camera and microphone access…');
     try {
       const livePreview = await navigator.mediaDevices.getUserMedia({
         audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: false },
