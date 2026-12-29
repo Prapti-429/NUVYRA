@@ -83,7 +83,7 @@ The current check-in flow is deliberately separated into stages:
 6. The user can inspect the reflections and returned measurements before submitting the check-in.
 7. The approved modality features are associated with the saved check-in through the existing backend workflow.
 
-Raw recordings are sent for processing and are not intended to be retained by this workflow. The application stores approved numerical feature data and quality metadata rather than presenting the recordings as clinical evidence. Users should review the in-product consent and privacy information before recording.
+After explicit consent, the original audio and video files are uploaded to a private object-storage bucket and linked to the authenticated user's check-in. They are retained until the user deletes them. The backend stores file metadata, checksums, consent version, and private object keys; retrieval uses short-lived signed URLs after ownership verification. Deleting multimodal data removes the original objects, recording metadata, and associated experimental feature rows. The WAV audio used for signal extraction is a derived analysis copy; the browser also uploads the original captured audio container separately.
 
 ## Technology and architecture
 
@@ -217,7 +217,11 @@ A successful source-code merge does not by itself establish that a deployment ha
 
 NUVYRA works with information that can be sensitive in a real-world health setting. The current implementation is a prototype and should be evaluated accordingly.
 
-- Voice and face-video capture requires explicit in-product consent.
+- Voice and face-video capture requires explicit in-product consent covering private retention until user deletion.
+- Original recordings are stored in a private Neon Object Storage bucket, not public URLs.
+- The backend requires `MEDIA_STORAGE_ENDPOINT`, `MEDIA_STORAGE_REGION`, `MEDIA_STORAGE_ACCESS_KEY_ID`, `MEDIA_STORAGE_SECRET_ACCESS_KEY`, and `MEDIA_STORAGE_BUCKET` environment variables.
+- Authenticated recording retrieval verifies check-in ownership and returns signed URLs valid for 60 seconds.
+- User deletion removes the private objects and associated recording metadata and experimental measurements.
 - The two modalities are checked separately for technical recording quality.
 - Recording quality is not a measure of health, diagnostic accuracy, or clinical usefulness.
 - Extracted values are experimental signal descriptors, not established clinical biomarkers.
