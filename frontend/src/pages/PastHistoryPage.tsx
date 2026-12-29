@@ -50,7 +50,7 @@ export const PastHistoryPage: React.FC = () => {
     try {
       const form = new FormData(); form.append('document_type', documentType); form.append('file', file);
       const r = await apiClient.post('/past-history/documents', form); const analysis = r.data?.analysis || null; setLastAnalysis({ id: r.data?.id, filename: r.data?.filename || file.name, analysis, reminders: r.data?.reminders_created || [] }); setReviewRows((analysis?.lab_result_candidates || []).map((x: any) => ({ test_name: x.test_name || '', value: x.value || '', unit: x.unit || '', reference_range_text: x.reference_range_text || '', reference_low: x.reference_low || '', reference_high: x.reference_high || '', collection_date: x.collection_date || '', source_text: x.source_text || '', verified: false }))); setReviewSaved([]);
-      setMessage(analysis?.text_extracted ? 'Document analyzed successfully. Extracted information is shown below.' : 'Document processed, but no readable text was extracted.');
+      setMessage(analysis?.text_extracted ? 'Document analyzed successfully. Extracted information is shown below.' : 'Document processed, but no readable text was extracted.'); window.dispatchEvent(new Event('nuvyra:documents-updated'));
       setFile(null); await load();
     } catch (err: any) { setMessage(err?.message || 'Could not upload or analyze document.'); } finally { setBusy(false); }
   };
