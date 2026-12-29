@@ -41,8 +41,7 @@ export const CheckInResearchPage: React.FC = () => {
   const { language } = useLanguage();
   const [step, setStep] = useState(1);
   const [mood, setMood] = useState('');
-  const [moodLevel, setMoodLevel] = useState<number | null>(null);
-  const [energy, setEnergy] = useState<number | null>(null);
+    const [energy, setEnergy] = useState<number | null>(null);
   const [fatigue, setFatigue] = useState<number | null>(null);
   const [sleep, setSleep] = useState<number | null>(null);
   const [sleepHours, setSleepHours] = useState<number | null>(null);
@@ -82,7 +81,7 @@ export const CheckInResearchPage: React.FC = () => {
       setError('Your check-in is not ready yet. Please answer all five core reflections. If you cannot answer one accurately today, pause and return when you can.');
       return false;
     }
-    if (![energy, fatigue, sleep, concentration, stress, moodLevel].every(value => value === null || (Number.isFinite(value) && value >= 1 && value <= 5))) {
+    if (![energy, fatigue, sleep, concentration, stress].every(value => value !== null && Number.isFinite(value) && value >= 1 && value <= 5)) {
       setError('Please check your selected ratings. Each rating must be between 1 and 5.');
       return false;
     }
@@ -112,7 +111,6 @@ export const CheckInResearchPage: React.FC = () => {
         ...(sleep !== null ? { sleep_quality: sleep } : {}),
         ...(stress !== null ? { stress_level: stress } : {}),
         ...(concentration !== null ? { concentration_level: concentration } : {}),
-        ...(moodLevel !== null ? { mood_level: moodLevel } : {}),
         ...(mood ? { mood_deviation: MOOD_DEVIATION[mood] ?? 0 } : {}),
         ...(physical ? { physical_comfort: PHYSICAL_INDEX[physical], physical_comfort_observation: physical } : {}),
         ...(sleepHours !== null ? { sleep_hours: sleepHours } : {}),
@@ -132,12 +130,11 @@ export const CheckInResearchPage: React.FC = () => {
   };
 
   const ratingLabels = [
-    ['Energy', energy, setEnergy, ['Very low', 'Low', 'Usual', 'Good', 'High']],
-    ['Fatigue', fatigue, setFatigue, ['None', 'A little', 'Some', 'A lot', 'Extreme']],
-    ['Sleep quality', sleep, setSleep, ['Very poor', 'Poor', 'Okay', 'Good', 'Very good']],
-    ['Concentration', concentration, setConcentration, ['Very difficult', 'Difficult', 'Okay', 'Good', 'Very easy']],
-    ['Stress', stress, setStress, ['Very low', 'Low', 'Moderate', 'High', 'Very high']],
-    ['Mood (optional)', moodLevel, setMoodLevel, ['Very low', 'Low', 'Okay', 'Good', 'Very good']]
+    ['Energy', energy, setEnergy, ['Very Low', 'Low', 'Usual', 'Good', 'High Energy']],
+    ['Fatigue', fatigue, setFatigue, ['Not Tired', 'Slightly Tired', 'Moderately Tired', 'Very Tired', 'Exhausted']],
+    ['Sleep quality', sleep, setSleep, ['Very Poor', 'Poor', 'Okay', 'Good', 'Very Restful']],
+    ['Concentration', concentration, setConcentration, ['Very Difficult', 'Difficult', 'Okay', 'Clear', 'Sharp & Clear']],
+    ['Stress', stress, setStress, ['Calm', 'Slightly Stressed', 'Moderately Stressed', 'Highly Stressed', 'Very Stressed']],
   ] as Array<[string, number | null, React.Dispatch<React.SetStateAction<number | null>>, string[]]>;
 
   return <main className="mx-auto max-w-4xl space-y-6 py-5 text-white">
@@ -151,8 +148,8 @@ export const CheckInResearchPage: React.FC = () => {
         <div className="hidden sm:flex h-14 w-14 items-center justify-center rounded-2xl border border-sky-300/20 bg-sky-300/10 text-2xl text-sky-200">✦</div>
       </div>
       <div className="mt-6 flex items-center gap-3">
-        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-700"><div className={`h-full rounded-full bg-gradient-to-r from-sky-400 to-teal-300 transition-all ${step === 1 ? 'w-1/2' : 'w-full'}`} /></div>
-        <span className="text-xs tabular-nums text-slate-400">Step {step} of 2</span>
+        <div className="h-1.5 flex-1 overflow-hidden rounded-full bg-slate-700"><div className={`h-full rounded-full bg-gradient-to-r from-sky-400 to-teal-300 transition-all ${step === 1 ? 'w-1/3' : step === 2 ? 'w-2/3' : 'w-full'}`} /></div>
+        <span className="text-xs tabular-nums text-slate-400">Step {step} of 3</span>
       </div>
     </header>
 
@@ -163,7 +160,7 @@ export const CheckInResearchPage: React.FC = () => {
     </section>
 
     <section className="rounded-2xl border border-teal-400/20 bg-teal-400/5 px-4 py-4 sm:px-5">
-      <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-teal-100">Calibrating your personal baseline</p><p className="mt-1 text-xs text-slate-400">{baselineCount >= 5 ? 'Your initial five-check-in calibration is complete. Keep logging to build a richer history.' : 'Each saved check-in adds another point to your personal reference. There is no need to rush.'}</p></div><strong className="text-sm tabular-nums text-teal-200">{baselineLoading ? 'Loading…' : baselineCount >= 5 ? 'Baseline ready' : 'Check-in ' + (baselineCount + 1) + ' of 5'}</strong></div>
+      <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="text-sm font-semibold text-teal-100">Calibrating your personal baseline</p><p className="mt-1 text-xs text-slate-400">{baselineCount >= 5 ? 'Your initial five-check-in calibration is complete. Keep logging to build a richer history.' : 'Each saved check-in adds another point to your personal reference. There is no need to rush.'}</p></div><strong className="text-sm tabular-nums text-teal-200">{baselineLoading ? 'Loading…' : baselineCount >= 5 ? 'Baseline ready' : 'Baseline Calibration · Check-in ' + (baselineCount + 1) + ' of 5'}</strong></div>
       <div className="mt-3 grid grid-cols-5 gap-2" aria-label={baselineCount + ' of 5 baseline check-ins saved'}>{[1,2,3,4,5].map(day => <div key={day} className={'h-2 rounded-full ' + (day <= baselineCount ? 'bg-teal-300' : 'bg-slate-700')} />)}</div>
       <p className="mt-2 text-[10px] text-slate-500">{Math.min(baselineCount, 5)} of 5 initial check-ins saved · This is a product calibration milestone, not a clinical validation threshold.</p>
     </section>
@@ -215,10 +212,23 @@ export const CheckInResearchPage: React.FC = () => {
         </details>
       </div>
 
-      <button type="button" onClick={() => validateSurvey() && setStep(2)} className="w-full rounded-2xl bg-gradient-to-r from-sky-400 to-teal-300 py-4 font-semibold text-slate-950 shadow-lg shadow-sky-950/20 transition hover:brightness-105">Review my check-in <span className="ml-1">→</span></button>
+      <button type="button" onClick={() => validateSurvey() && setStep(2)} className="w-full rounded-2xl bg-gradient-to-r from-sky-400 to-teal-300 py-4 font-semibold text-slate-950 shadow-lg shadow-sky-950/20 transition hover:brightness-105">Continue to guided capture <span className="ml-1">→</span></button>
     </section>}
 
-    {step === 2 && !result && <section className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7 space-y-5">
+    {step === 2 && !result && <section className="space-y-5">
+      <div className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7">
+        <p className="text-[11px] uppercase tracking-[0.18em] text-teal-300">Step 2 · Guided capture</p>
+        <h2 className="mt-2 text-xl font-semibold">A synchronized voice and camera check</h2>
+        <p className="mt-2 text-sm leading-6 text-slate-400">Read the short prompt naturally while NUVYRA records audio and front-camera video together for 12 seconds. Both recordings are checked independently.</p>
+      </div>
+      <MultimodalCapture language={language} onReady={setMultimodalToken} onQualityReady={setMultimodalQuality} />
+      <div className="grid sm:grid-cols-2 gap-3">
+        <button type="button" onClick={() => setStep(1)} className="rounded-2xl border border-slate-700 py-3 text-sm font-semibold text-slate-200">Back to reflections</button>
+        <button type="button" disabled={!multimodalToken || !multimodalQuality?.accepted} onClick={() => setStep(3)} className="rounded-2xl bg-gradient-to-r from-sky-400 to-teal-300 py-3 text-sm font-semibold text-slate-950 disabled:opacity-40">Continue to review →</button>
+      </div>
+    </section>}
+
+    {step === 3 && !result && <section className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7 space-y-5">
       <div><p className="text-[11px] uppercase tracking-[0.18em] text-teal-300">Almost there</p><h2 className="mt-2 text-xl font-semibold">Your check-in, at a glance</h2><p className="mt-1 text-sm text-slate-400">Take a quick look before saving. You can go back and change anything.</p></div>
       <div className="space-y-4">
         <div className="rounded-2xl border border-slate-700 bg-slate-950/60 p-4">
@@ -232,7 +242,6 @@ export const CheckInResearchPage: React.FC = () => {
               ['Sleep quality', sleep === null ? 'Not answered' : `${sleep}/5 · ${ratingLabels[2][3][sleep - 1]}`],
               ['Concentration', concentration === null ? 'Not answered' : `${concentration}/5 · ${ratingLabels[3][3][concentration - 1]}`],
               ['Stress', stress === null ? 'Not answered' : `${stress}/5 · ${ratingLabels[4][3][stress - 1]}`],
-              ['Mood rating', moodLevel === null ? 'Skipped' : `${moodLevel}/5 · ${ratingLabels[5][3][moodLevel - 1]}`],
               ['Hours slept', sleepHours === null ? 'Not provided' : `${sleepHours} hours`],
               ['Times awakened', awakenings === null ? 'Not provided' : String(awakenings)],
               ['Physical comfort', physical || 'Not provided'],
@@ -241,7 +250,7 @@ export const CheckInResearchPage: React.FC = () => {
           {physicalNotes && <div className="mt-3 rounded-xl bg-slate-900/70 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">Additional notes</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-200">{physicalNotes}</p></div>}
           {observations.length > 0 && <div className="mt-3 rounded-xl bg-slate-900/70 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">Other observations</p><p className="mt-1 text-sm text-slate-200">{observations.join(', ')}</p></div>}
         </div>
-        <MultimodalCapture onReady={setMultimodalToken} onQualityReady={setMultimodalQuality} />
+        
         {multimodalQuality?.quality_passed && <div className="rounded-2xl border border-teal-400/30 bg-teal-400/5 p-4 space-y-4">
           <div>
             <h3 className="text-sm font-semibold text-white">2. Recording measurements included in this check-in</h3>
@@ -264,7 +273,7 @@ export const CheckInResearchPage: React.FC = () => {
           <p className="text-[11px] leading-5 text-slate-500">Unavailable measurements are omitted rather than replaced with zero. Audio/video features are stored separately and do not change the numerical self-report index.</p>
         </div>}
       </div>
-      <div className="grid sm:grid-cols-2 gap-3"><button type="button" onClick={() => setStep(1)} className="rounded-2xl border border-slate-700 py-3 text-sm font-semibold text-slate-200">Back to edit</button><button type="button" disabled={loading || !multimodalToken} onClick={analyze} className="rounded-2xl bg-gradient-to-r from-sky-400 to-teal-300 py-3 text-sm font-semibold text-slate-950 disabled:opacity-50">{loading ? 'Processing approved measurements…' : multimodalToken ? 'Save check-in' : 'Complete both recording quality checks first'}</button></div>
+      <div className="grid sm:grid-cols-2 gap-3"><button type="button" onClick={() => setStep(2)} className="rounded-2xl border border-slate-700 py-3 text-sm font-semibold text-slate-200">Back to capture</button><button type="button" disabled={loading || !multimodalToken} onClick={analyze} className="rounded-2xl bg-gradient-to-r from-sky-400 to-teal-300 py-3 text-sm font-semibold text-slate-950 disabled:opacity-50">{loading ? 'Processing approved measurements…' : multimodalToken ? 'Save check-in' : 'Complete both recording quality checks first'}</button></div>
     </section>}
 
     {result && <section className="rounded-2xl border border-teal-400/25 bg-teal-400/5 p-4">
