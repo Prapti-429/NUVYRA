@@ -437,10 +437,10 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, on
 
       <div className="rounded-2xl border border-emerald-400/25 bg-emerald-400/5 p-4" role="status" aria-live="polite">
         <div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-emerald-300/30 bg-emerald-300/10 px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-emerald-200">Privacy status · Guided check-in</span><span className="text-[10px] text-emerald-100">Consent required</span></div>
-        <p className="mt-2 text-sm font-semibold text-white">Temporary media processing · numerical descriptors may be saved</p>
+        <p className="mt-2 text-sm font-semibold text-white">Private recording retention · until you delete</p>
         <ul className="mt-2 space-y-1 text-xs leading-5 text-slate-300">
           <li>• Voice and video are sent to NUVYRA's authenticated service only after you consent.</li>
-          <li>• Raw recordings are not intentionally retained by this guided check-in workflow.</li>
+          <li>• Original audio and video are stored in private storage and linked to this check-in until you delete them.</li>
           <li>• Approved numerical descriptors and capture-quality metadata can be saved with this check-in.</li>
           <li>• Video processing may use a short-lived temporary file; cleanup is attempted after processing. An abrupt server interruption can prevent cleanup.</li>
         </ul>
@@ -475,7 +475,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, on
             className="mt-1 accent-sky-400"
           />
           <span className="text-xs leading-5 text-slate-300">
-            I agree to NUVYRA processing these voice and face recordings to calculate experimental signal measurements. The recordings are sent to the authenticated service for temporary processing. Raw recordings are not intentionally retained by this guided check-in, although a temporary video-processing file may remain if the server stops unexpectedly. Approved numerical descriptors and quality metadata may be saved with this check-in. I can withdraw consent before submission and delete saved modality measurements from the relevant check-in.
+            I agree to NUVYRA processing these voice and face recordings to calculate experimental signal measurements. The original recordings are uploaded to private storage and linked to this check-in. They are retained until I delete them. NUVYRA also processes copies to calculate experimental measurements. I can withdraw consent before submission, and I can delete the original recordings and derived measurements from the saved check-in.
           </span>
         </label>
         <button
