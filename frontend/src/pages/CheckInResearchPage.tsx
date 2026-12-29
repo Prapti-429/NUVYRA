@@ -265,6 +265,27 @@ export const CheckInResearchPage: React.FC = () => {
             <div className="rounded-xl bg-slate-950/70 p-3"><p className="text-[10px] uppercase text-slate-500">Face-video capture quality</p><p className="mt-1 text-xl font-semibold text-teal-200">{multimodalQuality.video?.quality_score ?? '—'}%</p></div>
             <div className="rounded-xl bg-slate-950/70 p-3"><p className="text-[10px] uppercase text-slate-500">Signal report confidence</p><p className="mt-1 text-xl font-semibold text-teal-200">{multimodalQuality.report_confidence?.score ?? '—'}%</p><p className="mt-1 text-[10px] text-slate-500">50% minimum · usability estimate</p></div>
           </div>
+          {multimodalQuality.audio?.spectrum_profile?.length > 0 && <div className="rounded-xl border border-slate-700 bg-slate-950/60 p-4">
+            <div className="flex items-center justify-between gap-3"><h4 className="text-xs font-semibold text-slate-200">Measured voice frequency profile</h4><span className="text-[9px] uppercase tracking-wider text-slate-500">Actual recording · relative amplitude</span></div>
+            <div className="mt-4 flex h-28 items-end gap-[2px]" role="img" aria-label="Measured average voice spectrum from the captured audio">
+              {multimodalQuality.audio.spectrum_profile.map((bin: { frequency_hz: number; relative_amplitude: number }, index: number) => <div key={index} title={`${Math.round(bin.frequency_hz)} Hz · ${Math.round(bin.relative_amplitude * 100)}% relative amplitude`} className="min-w-0 flex-1 rounded-t-sm bg-sky-300/80" style={{ height: `${Math.max(2, bin.relative_amplitude * 100)}%` }} />)}
+            </div>
+            <div className="mt-2 flex justify-between text-[9px] text-slate-500"><span>Low frequency</span><span>High frequency</span></div>
+            <p className="mt-2 text-[10px] leading-4 text-slate-500">This is the measured average spectrum of this short recording, not a voice-health score. Pitch and spectral shape vary naturally with speech, language, and device conditions.</p>
+          </div>}
+          {multimodalQuality.video?.landmark_preview?.points?.length > 0 && <div className="rounded-xl border border-slate-700 bg-slate-950/60 p-4">
+            <div className="flex items-center justify-between gap-3"><h4 className="text-xs font-semibold text-slate-200">Detected facial landmark mesh</h4><span className="text-[9px] uppercase tracking-wider text-slate-500">Server analysis · one sampled frame</span></div>
+            <div className="mx-auto mt-3 max-w-[280px] rounded-2xl border border-slate-800 bg-slate-900/70 p-3">
+              <svg viewBox="0 0 1 1" role="img" aria-label="Actual MediaPipe facial landmark contour connections from one analyzed frame" className="h-auto w-full">
+                {multimodalQuality.video.landmark_preview.edges.map(([from, to]: [number, number], index: number) => {
+                  const a = multimodalQuality.video.landmark_preview.points[from];
+                  const b = multimodalQuality.video.landmark_preview.points[to];
+                  return a && b ? <line key={index} x1={a[0]} y1={a[1]} x2={b[0]} y2={b[1]} stroke="currentColor" strokeWidth="0.0025" className="text-teal-300/80" /> : null;
+                })}
+              </svg>
+            </div>
+            <p className="mt-2 text-[10px] leading-4 text-slate-500">Lines connect real MediaPipe Face Mesh contour landmarks detected in the uploaded frame. Coordinates are shown for this review only and are not saved as a biometric template.</p>
+          </div>}
           {(['audio', 'video'] as const).map(modality => {
             const features = Object.entries(multimodalQuality[modality]?.features || {}).filter((entry): entry is [string, number] => typeof entry[1] === 'number' && Number.isFinite(entry[1]));
             return <div key={modality} className="rounded-xl border border-slate-700 bg-slate-950/60 p-3">
