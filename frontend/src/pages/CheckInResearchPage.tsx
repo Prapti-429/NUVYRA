@@ -159,43 +159,45 @@ export const CheckInResearchPage: React.FC = () => {
 
     {step === 1 && !result && <section className="space-y-5">
       <div className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7">
-        <div className="mb-5"><h2 className="text-lg font-semibold">A few quick reflections</h2><p className="mt-1 text-xs text-slate-400">Choose the tile that feels closest. Choose the answer that best matches your experience. All five core reflections are needed before this check-in can be saved.</p><div className="mt-3 rounded-xl border border-sky-500/20 bg-sky-500/5 p-3"><div className="flex items-center justify-between text-xs"><span className="text-slate-300">Core reflections answered</span><strong className="text-sky-300">{coreAnswered} / 5</strong></div><div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-teal-300 transition-all" style={{ width: `${coreAnswered / 5 * 100}%` }} /></div><p className="mt-2 text-[11px] text-slate-500">All 5 are required to continue. This checks that every field is filled—not whether an answer is medically accurate.</p></div></div>
-        <div className="grid sm:grid-cols-2 gap-x-7 gap-y-5">
-          {ratingLabels.map(([label, value, setter, words], index) => {
-            const isCore = index < 5;
-            return <div key={label} className="rounded-2xl border border-slate-800 bg-slate-950/40 p-3">
-              <div className="flex items-center justify-between gap-2"><span className="text-sm font-medium text-slate-200">{label}</span>{isCore && <span className="text-[9px] uppercase tracking-wider text-slate-500">Core</span>}</div>
-              <div className="mt-3 grid grid-cols-5 gap-1">
-                {words.map((word, optionIndex) => <button key={word} type="button" aria-pressed={value === optionIndex + 1} onClick={() => setter(optionIndex + 1)} className={`min-w-0 rounded-xl border px-1 py-2 text-center transition ${value === optionIndex + 1 ? 'border-sky-400 bg-sky-400/15 text-sky-200' : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-600'}`}><span className="block text-sm font-semibold">{optionIndex + 1}</span><span className="mt-1 block truncate text-[9px]">{word}</span></button>)}
-              </div>
-              <button type="button" onClick={() => setter(null)} className={`mt-2 text-[11px] underline underline-offset-2 ${value === null ? 'text-sky-300' : 'text-slate-500 hover:text-slate-300'}`}>{isCore ? 'Clear answer' : 'Skip this'}</button>
-            </div>;
-          })}
+        <div className="mb-5">
+          <h2 className="text-lg font-semibold">Personal reflections</h2>
+          <p className="mt-1 text-xs text-slate-400">Answer these five questions about how you feel today. Each uses the same 1–5 scale every day; there are no right or wrong answers.</p>
+          <div className="mt-3 rounded-xl border border-sky-500/20 bg-sky-500/5 p-3">
+            <div className="flex items-center justify-between text-xs"><span className="text-slate-300">Core reflections answered</span><strong className="text-sky-300">{coreAnswered} / 5</strong></div>
+            <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-sky-400 to-teal-300 transition-all" style={{ width: `${coreAnswered / 5 * 100}%` }} /></div>
+            <p className="mt-2 text-[11px] text-slate-500">All five are required. Only these five self-reported ratings contribute to the Personal Pattern Index.</p>
+          </div>
         </div>
+        <div className="grid sm:grid-cols-2 gap-x-7 gap-y-5">
+          {ratingLabels.map(([label, value, setter, words]) => <div key={label} className="rounded-2xl border border-slate-800 bg-slate-950/40 p-3">
+            <div className="flex items-center justify-between gap-2"><span className="text-sm font-medium text-slate-200">{label}</span><span className="text-[9px] uppercase tracking-wider text-slate-500">Required</span></div>
+            <div className="mt-3 grid grid-cols-5 gap-1">
+              {words.map((word, optionIndex) => <button key={word} type="button" aria-pressed={value === optionIndex + 1} onClick={() => setter(optionIndex + 1)} className={`min-w-0 rounded-xl border px-1 py-2 text-center transition ${value === optionIndex + 1 ? 'border-sky-400 bg-sky-400/15 text-sky-200' : 'border-slate-800 bg-slate-900 text-slate-400 hover:border-slate-600'}`}><span className="block text-sm font-semibold">{optionIndex + 1}</span><span className="mt-1 block truncate text-[9px]">{word}</span></button>)}
+            </div>
+            <button type="button" onClick={() => setter(null)} className="mt-2 text-[11px] text-slate-500 underline underline-offset-2">Clear answer</button>
+          </div>)}
+        </div>
+      </div>
+
       <details className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7">
-        <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-sm font-semibold text-slate-200">Optional context <span className="text-xs font-normal text-slate-400">Sleep, physical tags and notes · optional</span><span aria-hidden="true" className="text-sky-300">＋</span></summary>
+        <summary className="cursor-pointer list-none flex items-center justify-between gap-3 text-sm font-semibold text-slate-200">Optional context <span className="text-xs font-normal text-slate-400">Sleep, physical tags and doctor notes</span><span aria-hidden="true" className="text-sky-300">＋</span></summary>
+        <p className="mt-3 text-xs leading-5 text-slate-400">These details help preserve context around your reflections. They are not additional Personal Pattern Index ratings.</p>
         <div className="mt-5 grid sm:grid-cols-2 gap-4">
           <label className="block"><span className="text-sm text-slate-300">Hours slept <span className="text-xs text-slate-500">(optional)</span></span><input aria-label="Hours slept" className="mt-2 w-full rounded-xl border border-slate-800 bg-slate-950 p-3 text-white" type="number" min="0" max="24" step="0.5" value={sleepHours ?? ''} onChange={event => setSleepHours(event.target.value === '' ? null : Number(event.target.value))} /></label>
-          <label className="block"><span className="text-sm text-slate-300">Times you woke up <span className="text-xs text-slate-500">(optional)</span></span><input aria-label="Times you woke up" className="mt-2 w-full rounded-xl border border-slate-800 bg-slate-950 p-3 text-white" type="number" min="0" max="30" value={awakenings ?? ''} onChange={event => setAwakenings(event.target.value === '' ? null : Number(event.target.value))} /></label>
+          <label className="block"><span className="text-sm text-slate-300">Night awakenings <span className="text-xs text-slate-500">(optional)</span></span><input aria-label="Night awakenings" className="mt-2 w-full rounded-xl border border-slate-800 bg-slate-950 p-3 text-white" type="number" min="0" max="30" value={awakenings ?? ''} onChange={event => setAwakenings(event.target.value === '' ? null : Number(event.target.value))} /></label>
         </div>
-      </div>
-
-      <div className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7">
-        <h2 className="text-lg font-semibold">Anything else about how you feel?</h2>
-        <p className="mt-1 text-xs text-slate-400">Optional context. Skip it if you are unsure or would rather not answer.</p>
-        <div className="mt-4 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
-          {physicalLabels.map((label, index) => <button key={PHYSICAL_OPTIONS_EN[index]} type="button" aria-pressed={physical === PHYSICAL_OPTIONS_EN[index]} onClick={() => setPhysical(PHYSICAL_OPTIONS_EN[index])} className={`min-h-20 rounded-2xl border p-3 text-left text-xs transition-all ${physical === PHYSICAL_OPTIONS_EN[index] ? 'border-teal-300 bg-teal-400/10 text-teal-100' : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-600'}`}>
-            <span className="mb-2 block text-lg text-teal-300">{['✓', '⌁', '≈', '↘', '◇', '≋', '+'][index]}</span>{label}
-          </button>)}
+        <div className="mt-5">
+          <h3 className="text-sm font-medium text-slate-200">Physical tags <span className="text-xs text-slate-500">(optional)</span></h3>
+          <div className="mt-3 grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-2">
+            {physicalLabels.map((label, index) => <button key={PHYSICAL_OPTIONS_EN[index]} type="button" aria-pressed={physical === PHYSICAL_OPTIONS_EN[index]} onClick={() => setPhysical(PHYSICAL_OPTIONS_EN[index])} className={`min-h-16 rounded-2xl border p-3 text-left text-xs transition-all ${physical === PHYSICAL_OPTIONS_EN[index] ? 'border-teal-300 bg-teal-400/10 text-teal-100' : 'border-slate-800 bg-slate-900/70 text-slate-400 hover:border-slate-600'}`}><span className="mb-2 block text-lg text-teal-300">{['✓', '⌁', '≈', '↘', '◇', '≋', '+'][index]}</span>{label}</button>)}
+          </div>
+          <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-950/40 p-4">
+            <label className="block text-sm font-medium text-slate-300">Doctor note or additional context <span className="text-xs text-slate-500">(optional)</span><textarea aria-label="Doctor note or additional context" value={physicalNotes} onChange={event => setPhysicalNotes(event.target.value)} placeholder="A doctor note or anything else you would like NUVYRA to know…" className="mt-3 w-full rounded-xl border border-slate-800 bg-slate-950 p-3 text-sm text-white" rows={3} /></label>
+            <div className="mt-4"><p className="mb-2 text-xs text-slate-400">Other observations <span className="text-slate-500">(optional)</span></p><div className="flex flex-wrap gap-2">{observationLabels.map((label, index) => <button key={label} type="button" aria-pressed={observations.includes(OBS.English[index])} onClick={() => toggleObservation(OBS.English[index])} className={`rounded-full border px-3 py-2 text-xs ${observations.includes(OBS.English[index]) ? 'border-sky-400 bg-sky-500/10 text-sky-200' : 'border-slate-800 text-slate-400'}`}>{label}</button>)}</div></div>
+          </div>
         </div>
-        <div className="mt-4 rounded-2xl border border-slate-800 bg-slate-950/40 p-4">
-          <p className="text-sm font-medium text-slate-300">Doctor note or additional context <span className="text-xs text-slate-500">(optional)</span></p>
-          <textarea aria-label="Additional context" value={physicalNotes} onChange={event => setPhysicalNotes(event.target.value)} placeholder="A doctor note or anything else you would like NUVYRA to know…" className="mt-3 w-full rounded-xl border border-slate-800 bg-slate-950 p-3 text-sm text-white" rows={2} />
-          <div className="mt-4"><p className="mb-2 text-xs text-slate-400">Anything else you noticed?</p><div className="flex flex-wrap gap-2">{observationLabels.map((label, index) => <button key={label} type="button" aria-pressed={observations.includes(OBS.English[index])} onClick={() => toggleObservation(OBS.English[index])} className={`rounded-full border px-3 py-2 text-xs ${observations.includes(OBS.English[index]) ? 'border-sky-400 bg-sky-500/10 text-sky-200' : 'border-slate-800 text-slate-400'}`}>{label}</button>)}</div></div>
-        </div>
-      </div>
-
       </details>
+
       <button type="button" onClick={() => validateSurvey() && setStep(2)} className="w-full rounded-2xl bg-gradient-to-r from-sky-400 to-teal-300 py-4 font-semibold text-slate-950 shadow-lg shadow-sky-950/20 transition hover:brightness-105">Continue to guided capture <span className="ml-1">→</span></button>
     </section>}
 
