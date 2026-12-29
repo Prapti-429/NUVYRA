@@ -7,6 +7,7 @@ from typing import Any
 
 import numpy as np
 from scipy.io import wavfile
+from scipy.fftpack import dct
 
 
 QUALITY_THRESHOLD = 80.0
@@ -68,6 +69,30 @@ def analyze_audio(data: bytes) -> dict[str, Any]:
             cumulative = np.cumsum(spectrum)
             spectral_rolloffs.append(float(frequencies[min(np.searchsorted(cumulative, 0.85 * total), len(frequencies)-1)]))
     pitch_cv = float(np.std(pitches) / max(np.mean(pitches), 1e-8)) if len(pitches) >= 5 else None
+    # Compact 13-coefficient MFCC summary from voiced 25 ms frames. These are
+    # acoustic descriptors, not language or emotion labels.
+    mfcc_frames = []
+    mel_low = 2595.0 * np.log10(1.0 + 0.0 / 700.0)
+    mel_high = 2595.0 * np.log10(1.0 + min(rate / 2, 8000.0) / 700.0)
+    mel_points = np.linspace(mel_low, mel_high, 28)
+    hz_points = 700.0 * (10 ** (mel_points / 2595.0) - 1.0)
+    bins = np.floor((len(frames[0]) + 1) * hz_points / rate).astype(int) if len(frames) else np.array([], dtype=int)
+    for segment in frames[active][:400]:
+        if len(segment) < 256:
+            continue
+        power = np.abs(np.fft.rfft(segment * np.hanning(len(segment)), n=max(512, 2 ** int(np.ceil(np.log2(len(segment))))))) ** 2
+        fft_freqs = np.fft.rfftfreq(max(512, 2 ** int(np.ceil(np.log2(len(segment))))), 1.0 / rate)
+        mel_energy = []
+        for index in range(1, len(hz_points) - 1):
+            left, center, right = hz_points[index - 1:index + 2]
+            rising = np.maximum(0.0, (fft_freqs - left) / max(center - left, 1e-9))
+            falling = np.maximum(0.0, (right - fft_freqs) / max(right - center, 1e-9))
+            weights = np.minimum(rising, falling)
+            mel_energy.append(float(np.sum(power * weights)))
+        if mel_energy:
+            coefficients = dct(np.log(np.maximum(mel_energy, 1e-10)), type=2, norm="ortho")[:13]
+            mfcc_frames.append(coefficients)
+    mfcc_mean = np.mean(mfcc_frames, axis=0) if mfcc_frames else None
     duration_score = 100 if 8 <= duration <= 45 else max(0, 100 - abs(duration - (8 if duration < 8 else 45)) * 10)
     active_volume_cv = (float(np.std(rms_frames[active])) / max(float(np.mean(rms_frames[active])), 1e-6)) if np.any(active) else None
     volume_consistency_score = max(0, 100 - active_volume_cv * 60) if active_volume_cv is not None else 0.0
@@ -100,6 +125,7 @@ def analyze_audio(data: bytes) -> dict[str, Any]:
         "audio_zero_crossing_rate": float(np.mean(np.abs(np.diff(np.signbit(x))))),
         "audio_spectral_centroid_hz": float(np.mean(spectral_centroids)) if spectral_centroids else None,
         "audio_spectral_rolloff_85_hz": float(np.mean(spectral_rolloffs)) if spectral_rolloffs else None,
+        **({f"audio_mfcc_{index + 1:02d}_mean": float(value) for index, value in enumerate(mfcc_mean)} if mfcc_mean is not None else {}),
     }
     return {"quality_score": score, "quality_checks": parts, "reasons": reasons, "features": features, "quality_passed": score >= QUALITY_THRESHOLD}
 
