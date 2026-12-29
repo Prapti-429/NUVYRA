@@ -184,7 +184,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
       }
       meterFrameRef.current = requestAnimationFrame(measure);
     };
-    measure();
+    measure(0);
     return () => {
       if (meterFrameRef.current !== null) cancelAnimationFrame(meterFrameRef.current);
       source.disconnect();
