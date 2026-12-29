@@ -135,8 +135,11 @@ DOCUMENT_CHECKLIST = {
 
 
 def _checklist_item_payload(item: DocumentChecklistStatus) -> dict:
+    snoozed_until = item.snoozed_until
+    if snoozed_until is not None and snoozed_until.tzinfo is None:
+        snoozed_until = snoozed_until.replace(tzinfo=timezone.utc)
     due = item.status == "pending" or (
-        item.status == "snoozed" and (item.snoozed_until is None or item.snoozed_until <= datetime.now(timezone.utc))
+        item.status == "snoozed" and (snoozed_until is None or snoozed_until <= datetime.now(timezone.utc))
     )
     config = DOCUMENT_CHECKLIST[item.item_key]
     return {
