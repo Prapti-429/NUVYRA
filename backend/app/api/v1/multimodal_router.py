@@ -9,10 +9,11 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.api.dependencies import get_current_user
-from app.db.models import User, DailyCheckIn, BiomarkerFeature, HealthStabilityScore
+from app.db.models import User, DailyCheckIn, BiomarkerFeature, HealthStabilityScore, AudioRecording, VideoRecording
 from app.db.session import get_db
 from app.core.config import settings
 from app.services.multimodal_signal_service import analyze_multimodal, QUALITY_THRESHOLD
+from app.services.private_media_storage import persist_original_recordings, delete_original_recording, signed_recording_url, CONSENT_VERSION
 
 router = APIRouter(prefix="/ai/multimodal", tags=["Experimental Multimodal Research"])
 MAX_MEDIA_BYTES = 40 * 1024 * 1024
