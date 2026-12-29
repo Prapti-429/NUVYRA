@@ -62,6 +62,8 @@ export const CheckInResearchPage: React.FC = () => {
   const [analysisAudio, setAnalysisAudio] = useState<File | null>(null);
   const [originalVideo, setOriginalVideo] = useState<File | null>(null);
   const [multimodalResult, setMultimodalResult] = useState<any>(null);
+  const [recordingLinks, setRecordingLinks] = useState<any>(null);
+  const [loadingRecordings, setLoadingRecordings] = useState(false);
   const [baselineCount, setBaselineCount] = useState(0);
   const [baselineLoading, setBaselineLoading] = useState(true);
 
@@ -141,6 +143,19 @@ export const CheckInResearchPage: React.FC = () => {
       else setError(e?.message || 'NUVYRA could not save this check-in. Please review your answers and try again.');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadOriginalRecordings = async () => {
+    if (!result?.check_in_id || loadingRecordings) return;
+    setLoadingRecordings(true);
+    try {
+      const response = await aiService.getMultimodalRecordings(result.check_in_id);
+      setRecordingLinks(response.recordings ?? {});
+    } catch {
+      setError('NUVYRA could not create secure playback links. Please sign in again and retry.');
+    } finally {
+      setLoadingRecordings(false);
     }
   };
 
@@ -294,6 +309,14 @@ export const CheckInResearchPage: React.FC = () => {
         <span className="rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 text-[10px] font-semibold text-emerald-200">Original recordings retained</span>
       </div>
       <p className="mt-2 text-xs leading-5 text-slate-300">Your original audio and video were saved to private storage. The measurements below are calculated from analysis copies. They are experimental, recording-dependent observations—not diagnoses, emotions, or validated clinical biomarkers.</p>
+      <div className="mt-3">
+        <button type="button" onClick={loadOriginalRecordings} disabled={loadingRecordings} className="rounded-xl border border-violet-300/30 bg-violet-300/10 px-3 py-2 text-xs font-semibold text-violet-100 disabled:opacity-50">{loadingRecordings ? 'Preparing secure playback…' : 'View my original recordings'}</button>
+        <p className="mt-1 text-[10px] text-slate-500">Playback links are private, require your signed-in account, and expire after 60 seconds.</p>
+        {recordingLinks && <div className="mt-3 grid gap-3 sm:grid-cols-2">
+          {recordingLinks.audio?.url && <div className="rounded-xl bg-slate-950/60 p-3"><p className="mb-2 text-xs font-medium text-slate-200">Original voice recording</p><audio controls preload="none" className="w-full" src={recordingLinks.audio.url}>Your browser does not support audio playback.</audio></div>}
+          {recordingLinks.video?.url && <div className="rounded-xl bg-slate-950/60 p-3"><p className="mb-2 text-xs font-medium text-slate-200">Original face video</p><video controls playsInline preload="none" className="w-full rounded-lg" src={recordingLinks.video.url}>Your browser does not support video playback.</video></div>}
+        </div>}
+      </div>
       <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
         <div className="rounded-2xl bg-slate-950/60 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">Audio capture quality</p><p className="mt-1 text-lg font-semibold text-white">{Number(multimodalResult.audio_quality_score).toFixed(1)}%</p></div>
         <div className="rounded-2xl bg-slate-950/60 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">Video capture quality</p><p className="mt-1 text-lg font-semibold text-white">{Number(multimodalResult.video_quality_score).toFixed(1)}%</p></div>
