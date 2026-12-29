@@ -3,7 +3,7 @@ from io import BytesIO
 import numpy as np
 from scipy.io import wavfile
 
-from app.services.multimodal_signal_service import analyze_audio, QUALITY_THRESHOLD
+from app.services.multimodal_signal_service import analyze_audio, QUALITY_THRESHOLD, _signal_report_confidence
 
 
 def _wav(samples: np.ndarray, rate: int = 24000) -> bytes:
@@ -41,3 +41,43 @@ def test_quality_score_is_bounded_and_threshold_is_separate_from_medical_accurac
     assert 0 <= result["quality_score"] <= 100
     assert result["quality_passed"] == (result["quality_score"] >= 80)
     assert result["quality_score"] != 80  # no forced or default score
+
+
+def test_signal_report_confidence_rejects_missing_feature_coverage():
+    result = _signal_report_confidence(
+        {"quality_score": 80, "features": {}},
+        {"quality_score": 80, "features": {}},
+    )
+    assert result["score"] < 50
+    assert result["threshold"] == 50
+    assert result["calibrated"] is False
+
+
+def test_signal_report_confidence_uses_both_modalities_and_temporal_support():
+    audio_features = {
+        "audio_rms": 0.1,
+        "audio_speech_activity": 0.5,
+        "audio_snr_estimate_db": 20.0,
+        "audio_duration_seconds": 12.0,
+        "audio_pitch_median_hz": 180.0,
+        "audio_spectral_centroid_hz": 1200.0,
+        "audio_spectral_rolloff_85_hz": 3000.0,
+    }
+    video_features = {
+        "video_face_visible_fraction": 0.95,
+        "video_face_area_ratio": 0.15,
+        "video_face_center_error": 0.05,
+        "video_mean_luminance": 120.0,
+        "video_laplacian_sharpness": 80.0,
+        "video_frame_stability": 0.02,
+        "video_eye_opening_ratio_mean": 0.3,
+        "video_head_displacement_mean": 0.01,
+        "video_facial_landmark_frames": 12,
+    }
+    result = _signal_report_confidence(
+        {"quality_score": 90, "features": audio_features},
+        {"quality_score": 85, "features": video_features},
+    )
+    assert result["score"] >= 50
+    assert result["score"] == min(result["audio"], result["video"])
+    assert result["audio"] >= result["video"]
