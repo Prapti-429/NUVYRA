@@ -91,6 +91,10 @@ export const aiService = {
     const response = await apiClient.post('/ai/multimodal/' + checkInId, body);
     return response.data;
   },
+  async getMultimodalRecordings(checkInId: string): Promise<any> {
+    const response = await apiClient.get('/ai/multimodal/' + checkInId + '/recordings');
+    return response.data;
+  },
   async multimodalHistory(limit = 300): Promise<any> {
     const response = await apiClient.get('/ai/multimodal/history', { params: { limit } });
     return response.data;
