@@ -26,6 +26,11 @@ class Settings(BaseSettings):
     REFRESH_TOKEN_EXPIRE_DAYS: int = 7
 
     DATABASE_URL: Optional[str] = None
+    MEDIA_STORAGE_ENDPOINT: Optional[str] = None
+    MEDIA_STORAGE_REGION: str = "ap-southeast-1"
+    MEDIA_STORAGE_ACCESS_KEY_ID: Optional[str] = None
+    MEDIA_STORAGE_SECRET_ACCESS_KEY: Optional[str] = None
+    MEDIA_STORAGE_BUCKET: str = "nuvyra-private-media"
     POSTGRES_SERVER: str = "localhost"
     POSTGRES_PORT: int = 5432
     POSTGRES_USER: str = "postgres"
