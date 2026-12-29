@@ -148,10 +148,12 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, la
   const [status, setStatus] = useState('');
   const [previewStream, setPreviewStream] = useState<MediaStream | null>(null);
   const [audioLevel, setAudioLevel] = useState(0);
+  const [frameBrightness, setFrameBrightness] = useState<number | null>(null);
   const videoPreviewRef = useRef<HTMLVideoElement | null>(null);
   const previewStreamRef = useRef<MediaStream | null>(null);
   const audioContextRef = useRef<AudioContext | null>(null);
   const meterFrameRef = useRef<number | null>(null);
+  const brightnessFrameRef = useRef<number | null>(null);
   const meterLastUpdateRef = useRef(0);
   const recorders = useRef<MediaRecorder[]>([]);
   const chunks = useRef<{ audio: Blob[]; video: Blob[] }>({ audio: [], video: [] });
@@ -173,6 +175,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, la
       previewStreamRef.current = null;
       audioContextRef.current?.close().catch(() => undefined);
       if (meterFrameRef.current !== null) cancelAnimationFrame(meterFrameRef.current);
+      if (brightnessFrameRef.current !== null) cancelAnimationFrame(brightnessFrameRef.current);
     };
   }, []);
 
@@ -210,6 +213,37 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, la
       analyser.disconnect();
       context.close().catch(() => undefined);
       if (audioContextRef.current === context) audioContextRef.current = null;
+    };
+  }, [previewStream]);
+
+  useEffect(() => {
+    const video = videoPreviewRef.current;
+    if (!previewStream || !video) { setFrameBrightness(null); return; }
+    const canvas = document.createElement('canvas');
+    canvas.width = 80;
+    canvas.height = 45;
+    const context = canvas.getContext('2d', { willReadFrequently: true });
+    let lastSample = 0;
+    let active = true;
+    const sample = (timestamp: number) => {
+      if (!active) return;
+      if (context && video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && timestamp - lastSample >= 500) {
+        try {
+          context.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const pixels = context.getImageData(0, 0, canvas.width, canvas.height).data;
+          let total = 0;
+          for (let i = 0; i < pixels.length; i += 4) total += 0.2126 * pixels[i] + 0.7152 * pixels[i + 1] + 0.0722 * pixels[i + 2];
+          setFrameBrightness(Math.round(total / (pixels.length / 4)));
+          lastSample = timestamp;
+        } catch { setFrameBrightness(null); }
+      }
+      brightnessFrameRef.current = requestAnimationFrame(sample);
+    };
+    brightnessFrameRef.current = requestAnimationFrame(sample);
+    return () => {
+      active = false;
+      if (brightnessFrameRef.current !== null) cancelAnimationFrame(brightnessFrameRef.current);
+      brightnessFrameRef.current = null;
     };
   }, [previewStream]);
 
@@ -470,7 +504,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, la
         <div className="rounded-2xl border border-slate-700 bg-slate-900/70 p-3">
           <p className="mb-2 text-xs font-semibold text-slate-200">Live microphone check</p>
           <div className="h-3 overflow-hidden rounded-full bg-slate-800"><div className="h-full rounded-full bg-gradient-to-r from-emerald-400 to-teal-300 transition-[width] duration-100" style={{ width: audioLevel + '%' }} /></div>
-          <p className="mt-2 text-[10px] text-slate-400">{audioLevel < 3 ? 'Speak at your normal volume to check microphone activity.' : audioLevel > 75 ? 'Strong input detected; avoid speaking too close to the microphone.' : 'Microphone activity detected · relative level only, not a calibrated sound measurement.'}</p>
+          <p className="mt-2 text-[10px] text-slate-400">{audioLevel < 3 ? 'Low input at the moment. If you are silent, this suggests a quieter room; speak normally to test the microphone.' : audioLevel > 75 ? 'Strong input detected; avoid speaking too close to the microphone.' : audioLevel > 12 ? 'Background sound or handling noise may be present. Try a quieter room if you are not speaking.' : 'Low relative input detected. The server will assess speech-to-background ratio after capture.'}</p>
         </div>
         <div className="rounded-2xl border border-slate-700 bg-slate-900/70 p-3">
           <p className="mb-2 text-xs font-semibold text-slate-200">Camera framing preview</p>
@@ -479,7 +513,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, la
             <div aria-hidden="true" className="pointer-events-none absolute inset-[12%_25%] rounded-[45%] border-2 border-dashed border-emerald-300/90" />
             <span className="absolute bottom-2 left-2 rounded bg-slate-950/75 px-2 py-1 text-[9px] text-white">Keep your face inside the guide</span>
           </div>
-          <p className="mt-2 text-[10px] text-slate-400">This is a positioning guide, not automated face detection. No live face classification is performed in the browser.</p>
+          <p className="mt-2 text-[10px] text-slate-400">{frameBrightness === null ? "Checking frame lighting…" : frameBrightness < 65 ? "Frame looks dim. Add soft front lighting before recording." : frameBrightness > 210 ? "Frame looks overexposed. Reduce direct light or backlighting." : "Frame brightness looks usable. Keep your face centered inside the guide."} This is a whole-frame brightness estimate; the server checks face-region lighting and actual landmarks after capture.</p>
         </div>
       </div>}
 
@@ -491,7 +525,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, la
         {recording === 'both'
           ? <div className="rounded-xl border border-sky-400/25 bg-sky-400/5 p-3 text-center text-sm text-sky-100" role="status" aria-live="polite">Recording in progress · this capture will stop automatically at 12 seconds.</div>
           : <button type="button" disabled={!canRecord} onClick={start} className="w-full rounded-xl bg-sky-400 py-3 text-sm font-semibold text-slate-950 disabled:opacity-40">{requestingPermissions ? 'Preparing devices…' : 'Start 12-second synchronized capture'}</button>}
-        <p className="text-[10px] leading-4 text-slate-500">The live microphone bar shows relative input activity only. Face framing guidance is a positioning aid; face landmarks are calculated by the server after recording, not simulated on this preview.</p>
+        <p className="text-[10px] leading-4 text-slate-500">The microphone meter is a provisional relative-level check, not calibrated noise measurement. The live brightness guide samples the camera frame; server-side speech-to-background and face-region checks determine final recording quality.</p>
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button
