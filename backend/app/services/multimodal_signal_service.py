@@ -44,6 +44,14 @@ def analyze_audio(data: bytes) -> dict[str, Any]:
     active = rms_frames > max(noise_floor * 2.5, 0.008)
     speech_activity = float(np.mean(active)) if len(active) else 0.0
     pauses = 1.0 - speech_activity
+    # Pause segmentation at the 25 ms analysis hop; only gaps >=150 ms are
+    # counted as pauses to avoid treating tiny frame fluctuations as silence.
+    inactive = ~active
+    transitions = np.diff(np.concatenate(([False], inactive, [False])).astype(np.int8))
+    pause_starts = np.where(transitions == 1)[0]
+    pause_ends = np.where(transitions == -1)[0]
+    pause_durations = [(end - start) * 0.025 for start, end in zip(pause_starts, pause_ends)
+                       if (end - start) * 0.025 >= 0.15]
     # Autocorrelation pitch estimates are only reported for voiced frames with a clear peak.
     pitches = []
     for segment in frames[active][:400]:
@@ -114,6 +122,10 @@ def analyze_audio(data: bytes) -> dict[str, Any]:
     features = {
         "audio_rms": rms, "audio_loudness_dbfs": 20 * math.log10(max(rms, 1e-8)),
         "audio_speech_activity": speech_activity, "audio_pause_ratio": pauses,
+        "audio_pause_count_over_150ms": len(pause_durations),
+        "audio_pause_duration_mean_seconds": float(np.mean(pause_durations)) if pause_durations else 0.0,
+        "audio_pause_duration_max_seconds": float(np.max(pause_durations)) if pause_durations else 0.0,
+        "audio_pause_duration_total_seconds": float(np.sum(pause_durations)) if pause_durations else 0.0,
         "audio_snr_estimate_db": snr, "audio_clipping_fraction": clip_fraction,
         "audio_duration_seconds": duration, "audio_pitch_median_hz": pitch_median,
         "audio_pitch_variation_cv": pitch_cv,
