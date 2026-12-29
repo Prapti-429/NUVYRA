@@ -78,9 +78,27 @@ async def attach_multimodal_features(
     if check_in is None:
         raise HTTPException(status_code=404, detail="Check-in not found.")
     a, v = await _read_media(audio, video)
+    original_audio = await audio_original.read()
+    if not original_audio or len(original_audio) > MAX_MEDIA_BYTES:
+        raise HTTPException(status_code=413, detail="Original audio must be non-empty and no larger than 40 MB.")
     result = analyze_multimodal(a, v)
     if not result["quality_passed"] or min(result["audio"]["quality_score"], result["video"]["quality_score"]) < QUALITY_THRESHOLD:
         raise HTTPException(status_code=422, detail=result)
+    stored = persist_original_recordings(
+        current_user.id, check_in_id, original_audio, v,
+        audio_original.filename or "voice.webm", video.filename or "face.webm",
+        audio_original.content_type or "audio/webm", video.content_type or "video/webm",
+    )
+    old_paths = []
+    for model, modality in ((AudioRecording, "audio"), (VideoRecording, "video")):
+        previous = db.scalar(select(model).where(model.check_in_id == check_in_id))
+        if previous and previous.storage_path:
+            old_paths.append(previous.storage_path)
+        row = previous or model(check_in_id=check_in_id, filename=stored[modality]["filename"], storage_path=stored[modality]["storage_path"])
+        row.filename = stored[modality]["filename"]
+        row.storage_path = stored[modality]["storage_path"]
+        row.mime_type = stored[modality]["mime_type"]
+        db.add(row)
     # A retry replaces this session's previous experimental modality features.
     db.query(BiomarkerFeature).filter(
         BiomarkerFeature.check_in_id == check_in_id,
