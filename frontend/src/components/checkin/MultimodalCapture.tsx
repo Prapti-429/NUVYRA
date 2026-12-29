@@ -4,6 +4,7 @@ import { aiService } from '../../services/aiService';
 type Props = {
   onReady: (token: string | null) => void;
   onQualityReady?: (result: any | null) => void;
+  onFileReady?: (kind: 'audio' | 'video', file: File | null) => void;
 };
 
 type CaptureKind = 'audio' | 'video';
@@ -115,12 +116,13 @@ function supportedMimeType(kind: CaptureKind): string | undefined {
   return candidates.find(candidate => MediaRecorder.isTypeSupported(candidate));
 }
 
-export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) => {
+export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, onFileReady }) => {
   const [consent, setConsent] = useState(false);
   const [audioPermission, setAudioPermission] = useState(false);
   const [videoPermission, setVideoPermission] = useState(false);
   const [requestingPermissions, setRequestingPermissions] = useState(false);
   const [audioFile, setAudioFile] = useState<File | null>(null);
+  const [audioOriginalFile, setAudioOriginalFile] = useState<File | null>(null);
   const [videoFile, setVideoFile] = useState<File | null>(null);
   const [recording, setRecording] = useState<CaptureKind | null>(null);
   const [checking, setChecking] = useState(false);
@@ -261,8 +263,8 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
     setError('');
     setStatus('');
     clearApproval();
-    if (kind === 'audio') setAudioFile(null);
-    else setVideoFile(null);
+    if (kind === 'audio') { setAudioFile(null); setAudioOriginalFile(null); onFileReady?.('audio', null); }
+    else { setVideoFile(null); onFileReady?.('video', null); }
 
     let stream: MediaStream | null = null;
     try {
@@ -304,9 +306,18 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
             const wav = await toWav(raw);
             if (!consentRef.current) return;
             if (!wav.size) throw new Error('The microphone recording could not be prepared. Please record again.');
-            if (mounted.current) setAudioFile(new File([wav], 'nuvyra-voice.wav', { type: 'audio/wav' }));
+            if (mounted.current) {
+              const original = new File([raw], 'nuvyra-voice' + (raw.type.includes('ogg') ? '.ogg' : raw.type.includes('mp4') ? '.m4a' : '.webm'), { type: raw.type || 'audio/webm' });
+              setAudioFile(new File([wav], 'nuvyra-voice.wav', { type: 'audio/wav' }));
+              setAudioOriginalFile(original);
+              onFileReady?.('audio', original);
+            }
           } else {
-            if (mounted.current) setVideoFile(new File([raw], 'nuvyra-face.webm', { type: raw.type || 'video/webm' }));
+            if (mounted.current) {
+              const original = new File([raw], 'nuvyra-face.webm', { type: raw.type || 'video/webm' });
+              setVideoFile(original);
+              onFileReady?.('video', original);
+            }
           }
           if (mounted.current) setStatus(kind === 'audio' ? 'Voice recording is ready for the quality check.' : 'Face video is ready for the quality check.');
         } catch (recordingError) {
@@ -340,13 +351,13 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
   };
 
   const validate = async () => {
-    if (!consent || !audioFile || !videoFile || recording || checking) return;
+    if (!consent || !audioFile || !audioOriginalFile || !videoFile || recording || checking) return;
     setChecking(true);
     setError('');
     setStatus('Checking audio and video separately against the 80% capture-quality threshold…');
     clearApproval();
     try {
-      const result = await aiService.validateMultimodal(audioFile, videoFile);
+      const result = await aiService.validateMultimodal(audioFile, videoFile, audioOriginalFile);
       const audioScore = Number(result?.audio?.quality_score);
       const videoScore = Number(result?.video?.quality_score);
       if (!result?.quality_passed || !result?.analysis_token || !Number.isFinite(audioScore) || !Number.isFinite(videoScore) || audioScore < 80 || videoScore < 80) {
@@ -380,8 +391,8 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
   };
 
   const redo = (kind: CaptureKind) => {
-    if (kind === 'audio') setAudioFile(null);
-    else setVideoFile(null);
+    if (kind === 'audio') { setAudioFile(null); setAudioOriginalFile(null); onFileReady?.('audio', null); }
+    else { setVideoFile(null); onFileReady?.('video', null); }
     clearApproval();
     setError('');
     setStatus('');
@@ -402,7 +413,10 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady }) 
     setAudioPermission(false);
     setVideoPermission(false);
     setAudioFile(null);
+    setAudioOriginalFile(null);
     setVideoFile(null);
+    onFileReady?.('audio', null);
+    onFileReady?.('video', null);
     setRecording(null);
     setError('');
     setStatus('Consent withdrawn. No recording can be submitted.');
