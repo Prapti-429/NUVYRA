@@ -10,8 +10,8 @@ Configure these environment variables on the **Render backend service** (never i
 
 - `MEDIA_STORAGE_ENDPOINT`: the S3 endpoint for the NUVYRA production branch.
 - `MEDIA_STORAGE_REGION=ap-southeast-1`
-- `MEDIA_STORAGE_ACCESS_KEY_ID`: the access key ID from a Neon storage credential scoped to `storage:read` and `storage:write`.
-- `MEDIA_STORAGE_SECRET_ACCESS_KEY`: the matching secret access key from that same Neon credential.
+- `MEDIA_STORAGE_ACCESS_KEY_ID`: the full `token_id` (the `nak_live_...` value) from a Neon storage credential scoped to `storage:read` and `storage:write`.
+- `MEDIA_STORAGE_SECRET_ACCESS_KEY`: the full `s3_secret_access_key` (the `nsk_live_...` value) from that same Neon credential. Do not use the `api_token` or shortened token ID.
 - `MEDIA_STORAGE_BUCKET=nuvyra-private-media`
 
 The backend must be redeployed after setting the variables. If any storage variable is missing, the attachment endpoint fails closed and does not claim that media was retained.
