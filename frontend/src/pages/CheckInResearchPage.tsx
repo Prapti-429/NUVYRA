@@ -284,6 +284,10 @@ export const CheckInResearchPage: React.FC = () => {
         <p className="text-[11px] uppercase tracking-[0.18em] text-teal-300">Check-in saved</p>
         <h2 className="mt-2 text-xl font-semibold">Your personal picture</h2>
         <p className="mt-2 text-sm leading-6 text-slate-300">{result.explanation}</p>
+        <div className="mt-3 rounded-xl border border-sky-400/20 bg-sky-400/5 p-3">
+          <p className="text-xs font-semibold text-sky-100">What this AI result actually uses</p>
+          <p className="mt-1 text-xs leading-5 text-slate-300">The numerical index is calculated from five self-reported ratings: fatigue, energy, sleep quality, stress and concentration. Voice/video descriptors are analyzed separately and do not change this score. Uploaded documents and verified laboratory values are background context only; they are not score inputs.</p>
+        </div>
         <div className="mt-5 grid grid-cols-2 sm:grid-cols-3 gap-3">
           <div className="rounded-2xl bg-slate-950/60 p-4"><p className="text-[10px] uppercase tracking-wider text-slate-500">Personal reference</p><b className="mt-2 block text-lg text-white">{result.baseline_observations >= 5 ? 'Ready' : 'Building'}</b></div>
           <div className="rounded-2xl bg-slate-950/60 p-4"><p className="text-[10px] uppercase tracking-wider text-slate-500">Core reflections supplied</p><b className="mt-2 block text-lg text-white">{Math.round(result.data_quality_score * 5)} of 5</b><p className="mt-1 text-[10px] text-slate-500">Completeness only — not accuracy</p></div>
