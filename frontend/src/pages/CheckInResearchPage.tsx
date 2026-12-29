@@ -385,6 +385,8 @@ export const CheckInResearchPage: React.FC = () => {
           setDeletingMedia(true);
           try {
             await aiService.deleteMultimodal(result.check_in_id);
+            setRecordingLinks(null);
+            setMultimodalResult(null);
             setResult(current => current ? {
               ...current,
               features: current.features.filter(feature => !['acoustic', 'facial_visual'].includes(feature.category)),
