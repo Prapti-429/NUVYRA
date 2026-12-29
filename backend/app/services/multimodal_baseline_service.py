@@ -73,6 +73,8 @@ def persist_multimodal_features(
         "consent_recorded": True, "raw_media_retained": False,
         "audio_quality_score": float(claims["audio_quality_score"]),
         "video_quality_score": float(claims["video_quality_score"]),
+        "report_confidence": float(claims.get("report_confidence", 0)),
+        "report_confidence_threshold": 50.0, "report_confidence_calibrated": False,
         "quality_threshold": QUALITY_THRESHOLD, "extractor_version": "multimodal-v1",
         "pattern_classification": classifications, "research_only": True
     }
