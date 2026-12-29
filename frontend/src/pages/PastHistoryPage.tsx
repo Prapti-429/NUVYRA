@@ -37,7 +37,7 @@ const explainTest = (raw: string) => {
 export const PastHistoryPage: React.FC = () => {
   const [data, setData] = useState<HistoryData>({ history: [], documents: [], reminders: [] });
   const [illness, setIllness] = useState(''); const [details, setDetails] = useState(''); const [status, setStatus] = useState('');
-  const [documentType, setDocumentType] = useState('prescription'); const [file, setFile] = useState<File | null>(null);
+  const [documentType, setDocumentType] = useState(() => new URLSearchParams(window.location.search).get('upload') === 'lab_reports' ? 'report' : 'prescription'); const [file, setFile] = useState<File | null>(null);
   const [message, setMessage] = useState(''); const [busy, setBusy] = useState(false); const [lastAnalysis, setLastAnalysis] = useState<any>(null); const [reviewRows, setReviewRows] = useState<LabReviewRow[]>([]); const [reviewSaved, setReviewSaved] = useState<any[]>([]);
 
   const load = async () => { try { const r = await apiClient.get('/past-history'); setData(r.data); } catch (e: any) { setMessage(e?.message || 'Unable to load past history.'); } };
