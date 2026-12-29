@@ -333,7 +333,7 @@ export const CheckInResearchPage: React.FC = () => {
       </section>
       <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 flex flex-wrap items-center justify-between gap-3">
         <div><p className="text-sm font-semibold text-white">Voice and video measurements</p><p className="mt-1 text-xs text-slate-400">Delete the original voice/video recordings and their experimental features for this check-in. Deletion removes both stored files and derived measurements.</p></div>
-        <button type="button" disabled={deletingMedia || !result.modalities_present.some(item => item === 'acoustic' || item === 'facial_visual')} onClick={async () => {
+        <button type="button" disabled={deletingMedia} onClick={async () => {
           setDeletingMedia(true);
           try {
             await aiService.deleteMultimodal(result.check_in_id);
