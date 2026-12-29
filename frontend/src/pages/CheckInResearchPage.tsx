@@ -11,7 +11,8 @@ const PHYSICAL: Record<AppLanguage, string[]> = {
   French: ['À l’aise', 'Raideur musculaire', 'Sensation de tremblement', 'Faiblesse physique', 'Douleur/inconfort', 'Essoufflement', 'Autre'],
   Bengali: ['স্বস্তিতে', 'পেশিতে শক্তভাব', 'কাঁপার অনুভূতি', 'শারীরিক দুর্বলতা', 'ব্যথা/অস্বস্তি', 'শ্বাসকষ্ট', 'অন্যান্য'],
   Marathi: ['आरामदायक', 'स्नायूंमध्ये कडकपणा', 'कंप जाणवणे', 'शारीरिक अशक्तपणा', 'वेदना/अस्वस्थता', 'श्वास घेण्यास त्रास', 'इतर'],
-  Telugu: ['సౌకర్యంగా ఉంది', 'కండరాల బిగుతు', 'వణుకు అనుభూతి', 'శారీరక బలహీనత', 'నొప్పి/అసౌకర్యం', 'శ్వాస తీసుకోవడంలో ఇబ్బంది', 'ఇతర']
+  Telugu: ['సౌకర్యంగా ఉంది', 'కండరాల బిగుతు', 'వణుకు అనుభూతి', 'శారీరక బలహీనత', 'నొప్పి/అసౌకర్యం', 'శ్వాస తీసుకోవడంలో ఇబ్బంది', 'ఇతర'],
+  Tamil: ['சௌகரியமாக உள்ளது', 'தசை இறுக்கம்', 'நடுக்கம் போன்ற உணர்வு', 'உடல் பலவீனம்', 'வலி/அசௌகரியம்', 'மூச்சுத்திணறல்', 'மற்றவை']
 };
 const PHYSICAL_OPTIONS_EN = ['Comfortable', 'Muscle stiffness', 'Tremor sensation', 'Physical weakness', 'Pain/discomfort', 'Shortness of breath', 'Other'];
 const OBS: Record<AppLanguage, string[]> = {
@@ -20,7 +21,8 @@ const OBS: Record<AppLanguage, string[]> = {
   French: ['Fatigue vocale', 'Raideur musculaire', 'Sensation de tremblement', 'Brouillard mental', 'Perturbation du sommeil'],
   Bengali: ['কণ্ঠে চাপ', 'পেশিতে শক্তভাব', 'কাঁপার অনুভূতি', 'মনোযোগে ঝাপসাভাব', 'ঘুমের ব্যাঘাত'],
   Marathi: ['आवाजात ताण', 'स्नायूंमध्ये कडकपणा', 'कंप जाणवणे', 'विचारांत धूसरपणा', 'झोपेत बदल'],
-  Telugu: ['గొంతులో ఒత్తిడి', 'కండరాల బిగుతు', 'వణుకు అనుభూతి', 'మనసు మబ్బుగా ఉండటం', 'నిద్రలో మార్పు']
+  Telugu: ['గొంతులో ఒత్తిడి', 'కండరాల బిగుతు', 'వణుకు అనుభూతి', 'మనసు మబ్బుగా ఉండటం', 'నిద్రలో మార్పు'],
+  Tamil: ['குரல் சிரமம்', 'தசை இறுக்கம்', 'நடுக்கம் போன்ற உணர்வு', 'மனத் தெளிவின்மை', 'தூக்கத்தில் இடையூறு']
 };
 const MOODS = [
   { key: 'better', title: 'Better than usual', icon: '↗', hint: 'Today feels easier' },
