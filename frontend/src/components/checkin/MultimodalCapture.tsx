@@ -4,7 +4,7 @@ import { aiService } from '../../services/aiService';
 type Props = {
   onReady: (token: string | null) => void;
   onQualityReady?: (result: any | null) => void;
-  onFileReady?: (kind: 'audio' | 'video', file: File | null) => void;
+  onFileReady?: (kind: 'audio' | 'video', file: File | null, analysisFile?: File | null) => void;
 };
 
 type CaptureKind = 'audio' | 'video';
@@ -310,7 +310,7 @@ export const MultimodalCapture: React.FC<Props> = ({ onReady, onQualityReady, on
               const original = new File([raw], 'nuvyra-voice' + (raw.type.includes('ogg') ? '.ogg' : raw.type.includes('mp4') ? '.m4a' : '.webm'), { type: raw.type || 'audio/webm' });
               setAudioFile(new File([wav], 'nuvyra-voice.wav', { type: 'audio/wav' }));
               setAudioOriginalFile(original);
-              onFileReady?.('audio', original);
+              onFileReady?.('audio', original, new File([wav], 'nuvyra-voice.wav', { type: 'audio/wav' }));
             }
           } else {
             if (mounted.current) {
