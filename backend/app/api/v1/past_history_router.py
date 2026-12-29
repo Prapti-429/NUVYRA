@@ -17,7 +17,7 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, UploadF
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 from app.api.dependencies import get_current_user
-from app.db.models import User, PastHistoryRecord, MedicalDocument, HealthReminder
+from app.db.models import User, PastHistoryRecord, MedicalDocument, HealthReminder, DocumentChecklistStatus
 from app.db.session import get_db
 
 router = APIRouter(prefix="/past-history", tags=["Past History & Documents"])
@@ -118,6 +118,107 @@ def get_past_history(db: Session = Depends(get_db), current_user: User = Depends
     documents = db.scalars(select(MedicalDocument).where(MedicalDocument.user_id == current_user.id).order_by(MedicalDocument.uploaded_at.desc())).all()
     reminders = db.scalars(select(HealthReminder).where(HealthReminder.user_id == current_user.id,HealthReminder.completed.is_(False)).order_by(HealthReminder.due_date.asc().nullslast())).all()
     return {"history":[{"id":str(x.id),"illness_name":x.illness_name,"details":x.details,"diagnosed_on":x.diagnosed_on.isoformat() if x.diagnosed_on else None,"current_status":x.current_status} for x in history],"documents":[{"id":str(x.id),"type":x.document_type,"filename":x.filename,"analysis":x.analysis,"uploaded_at":x.uploaded_at.isoformat()} for x in documents],"reminders":[{"id":str(x.id),"title":x.title,"message":x.message,"due_date":x.due_date.isoformat() if x.due_date else None} for x in reminders]}
+
+
+DOCUMENT_CHECKLIST = {
+    "lab_reports": {
+        "title": "Latest blood-test and laboratory reports",
+        "message": "Upload your most recent blood test or laboratory report if you have one. PDF or a clear photo is fine. If you have never had one or do not have it available, you can say so.",
+        "document_types": {"report", "lab_report", "test_report", "blood_test", "blood_report"},
+    },
+    "prescriptions": {
+        "title": "Latest doctor's prescription",
+        "message": "Upload a current or recent prescription from any doctor you have consulted, if you have one. If you have never received a prescription or do not have a copy, you can say so.",
+        "document_types": {"prescription", "doctor_prescription", "medical_prescription"},
+    },
+}
+
+
+def _checklist_item_payload(item: DocumentChecklistStatus) -> dict:
+    snoozed_until = item.snoozed_until
+    if snoozed_until is not None and snoozed_until.tzinfo is None:
+        snoozed_until = snoozed_until.replace(tzinfo=timezone.utc)
+    due = item.status == "pending" or (
+        item.status == "snoozed" and (snoozed_until is None or snoozed_until <= datetime.now(timezone.utc))
+    )
+    config = DOCUMENT_CHECKLIST[item.item_key]
+    return {
+        "id": str(item.id), "item_key": item.item_key, "title": config["title"],
+        "message": config["message"], "status": item.status,
+        "snoozed_until": item.snoozed_until.isoformat() if item.snoozed_until else None,
+        "document_id": str(item.document_id) if item.document_id else None,
+        "due": due,
+    }
+
+
+@router.get("/document-checklist")
+def get_document_checklist(db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
+    """Create missing checklist rows, then reconcile them against real uploaded documents."""
+    rows = {}
+    for key in DOCUMENT_CHECKLIST:
+        row = db.scalar(select(DocumentChecklistStatus).where(
+            DocumentChecklistStatus.user_id == current_user.id,
+            DocumentChecklistStatus.item_key == key,
+        ))
+        if row is None:
+            row = DocumentChecklistStatus(user_id=current_user.id, item_key=key, status="pending")
+            db.add(row)
+        rows[key] = row
+    db.flush()
+
+    docs = db.scalars(select(MedicalDocument).where(
+        MedicalDocument.user_id == current_user.id
+    ).order_by(MedicalDocument.uploaded_at.desc())).all()
+    for doc in docs:
+        doc_type = str(doc.document_type or "").lower().strip()
+        for key, config in DOCUMENT_CHECKLIST.items():
+            if doc_type in config["document_types"] and rows[key].status != "uploaded":
+                rows[key].status = "uploaded"
+                rows[key].document_id = doc.id
+                rows[key].snoozed_until = None
+    db.commit()
+    for row in rows.values():
+        db.refresh(row)
+    return {"items": [_checklist_item_payload(rows[key]) for key in DOCUMENT_CHECKLIST]}
+
+
+@router.post("/document-checklist/{item_key}/action")
+def update_document_checklist_action(
+    item_key: str, payload: dict = Body(...),
+    db: Session = Depends(get_db), current_user: User = Depends(get_current_user),
+):
+    if item_key not in DOCUMENT_CHECKLIST:
+        raise HTTPException(404, "Document checklist item not found.")
+    action = str(payload.get("action") or "").strip().lower()
+    row = db.scalar(select(DocumentChecklistStatus).where(
+        DocumentChecklistStatus.user_id == current_user.id,
+        DocumentChecklistStatus.item_key == item_key,
+    ))
+    if row is None:
+        row = DocumentChecklistStatus(user_id=current_user.id, item_key=item_key, status="pending")
+        db.add(row)
+    # A successful upload is the only action that can set the item to uploaded.
+    if row.status == "uploaded":
+        return _checklist_item_payload(row)
+    now = datetime.now(timezone.utc)
+    if action == "snooze_10_days":
+        row.status = "snoozed"
+        row.snoozed_until = now + timedelta(days=10)
+    elif action == "later":
+        row.status = "snoozed"
+        row.snoozed_until = now + timedelta(days=1)
+    elif action == "not_available":
+        row.status = "not_available"
+        row.snoozed_until = None
+    elif action == "remind_me":
+        row.status = "pending"
+        row.snoozed_until = None
+    else:
+        raise HTTPException(422, "Choose a valid reminder action.")
+    row.updated_at = now
+    db.commit()
+    db.refresh(row)
+    return _checklist_item_payload(row)
 
 @router.post("/illness", status_code=201)
 def add_history(illness_name: str = Form(...), details: Optional[str] = Form(None), diagnosed_on: Optional[date] = Form(None), current_status: Optional[str] = Form(None), db: Session = Depends(get_db), current_user: User = Depends(get_current_user)):
@@ -274,6 +375,20 @@ async def upload_medical_document(document_type: str = Form(...), file: UploadFi
     analysis["extracted_character_count"] = len(text)
     analysis["review_note"] = "Extracted values are unverified candidates. Compare every test name, value, unit, date and reference interval with the original report before asking NUVYRA to explain it. The original report is the source of truth." if text else "No readable text was extracted. Review the original document manually."
     doc=MedicalDocument(user_id=current_user.id,document_type=document_type,filename=filename,mime_type=mime,extracted_text=text[:200_000] or None,analysis=analysis); db.add(doc); db.flush()
+    normalized_type = document_type.lower().strip()
+    for key, config in DOCUMENT_CHECKLIST.items():
+        if normalized_type in config["document_types"]:
+            checklist = db.scalar(select(DocumentChecklistStatus).where(
+                DocumentChecklistStatus.user_id == current_user.id,
+                DocumentChecklistStatus.item_key == key,
+            ))
+            if checklist is None:
+                checklist = DocumentChecklistStatus(user_id=current_user.id, item_key=key)
+                db.add(checklist)
+            checklist.status = "uploaded"
+            checklist.document_id = doc.id
+            checklist.snoozed_until = None
+            checklist.updated_at = datetime.now(timezone.utc)
     mentioned=set(analysis.get("detected_tests",[])) | set((analysis.get("ai_analysis") or {}).get("mentioned_tests",[]))
     if document_type.lower()=="prescription":
         for test in sorted(mentioned): db.add(HealthReminder(user_id=current_user.id,title=f"Check report: {test}",message=f"Your uploaded document mentions {test}. If your clinician asked you to complete this, upload the latest result so NUVYRA can keep your record organized.",due_date=date.today()+timedelta(days=30),source_document_id=doc.id))

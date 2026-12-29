@@ -13,6 +13,7 @@ from app.db.models.symptoms import SymptomLog
 from app.db.models.lifestyle import NutritionLog, LifestyleLog
 from app.db.models.file_upload import FileUploadRecord
 from app.db.models.past_history import PastHistoryRecord, MedicalDocument, HealthReminder
+from app.db.models.document_checklist import DocumentChecklistStatus
 
 # Authentication/session and audit models must be imported into Base.metadata.
 # Without these imports, Alembic's bootstrap create_all() cannot discover the
@@ -34,5 +35,5 @@ __all__ = [
     "MedicationAdherenceLog", "VitalSigns", "LabResult", "SymptomLog", "NutritionLog",
     "LifestyleLog", "FileUploadRecord", "PastHistoryRecord", "MedicalDocument", "HealthReminder",
     "Role", "Permission", "UserSession", "RefreshToken", "PasswordResetToken",
-    "EmailVerificationToken", "AuditLog",
+    "EmailVerificationToken", "AuditLog", "DocumentChecklistStatus",
 ]
