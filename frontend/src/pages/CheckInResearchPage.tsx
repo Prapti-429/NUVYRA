@@ -58,6 +58,9 @@ export const CheckInResearchPage: React.FC = () => {
   const [deletingMedia, setDeletingMedia] = useState(false);
   const [multimodalToken, setMultimodalToken] = useState<string | null>(null);
   const [multimodalQuality, setMultimodalQuality] = useState<any>(null);
+  const [originalAudio, setOriginalAudio] = useState<File | null>(null);
+  const [analysisAudio, setAnalysisAudio] = useState<File | null>(null);
+  const [originalVideo, setOriginalVideo] = useState<File | null>(null);
   const [baselineCount, setBaselineCount] = useState(0);
   const [baselineLoading, setBaselineLoading] = useState(true);
 
@@ -95,7 +98,7 @@ export const CheckInResearchPage: React.FC = () => {
   };
 
   const analyze = async () => {
-    if (!multimodalToken) {
+    if (!multimodalToken || !originalAudio || !analysisAudio || !originalVideo) {
       setError('Both voice and face recordings must pass the separate 80% capture-quality check before this check-in can be submitted.');
       return;
     }
@@ -121,6 +124,13 @@ export const CheckInResearchPage: React.FC = () => {
         source_duration_seconds: 0,
         multimodal_quality_token: multimodalToken
       });
+      try {
+        await aiService.attachMultimodal(response.check_in_id, analysisAudio, originalVideo, originalAudio);
+      } catch (mediaError) {
+        setResult(response);
+        setError('Your check-in was saved, but NUVYRA could not retain the original recordings. The numerical analysis may be present; please retry the recording upload from this check-in or contact support.');
+        return;
+      }
       setResult(response);
       setBaselineCount(Number(response.baseline_observations ?? baselineCount + 1));
     } catch (e: any) {
@@ -241,11 +251,11 @@ export const CheckInResearchPage: React.FC = () => {
           {physicalNotes && <div className="mt-3 rounded-xl bg-slate-900/70 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">Additional notes</p><p className="mt-1 whitespace-pre-wrap text-sm text-slate-200">{physicalNotes}</p></div>}
           {observations.length > 0 && <div className="mt-3 rounded-xl bg-slate-900/70 p-3"><p className="text-[10px] uppercase tracking-wider text-slate-500">Other observations</p><p className="mt-1 text-sm text-slate-200">{observations.join(', ')}</p></div>}
         </div>
-        <MultimodalCapture onReady={setMultimodalToken} onQualityReady={setMultimodalQuality} />
+        <MultimodalCapture onReady={setMultimodalToken} onQualityReady={setMultimodalQuality} onFileReady={(kind, file, analysisFile) => { if (kind === 'audio') { setOriginalAudio(file); setAnalysisAudio(analysisFile ?? null); } else { setOriginalVideo(file); } }} />
         {multimodalQuality?.quality_passed && <div className="rounded-2xl border border-teal-400/30 bg-teal-400/5 p-4 space-y-4">
           <div>
             <h3 className="text-sm font-semibold text-white">2. Recording measurements included in this check-in</h3>
-            <p className="mt-1 text-xs leading-5 text-slate-400">These values were extracted by the server from the recordings you just submitted for quality review. They are experimental signal descriptors, not diagnoses. Raw recordings are not displayed or retained by this workflow.</p>
+            <p className="mt-1 text-xs leading-5 text-slate-400">These values were extracted by the server from the recordings you just submitted for quality review. They are experimental signal descriptors, not diagnoses. Original recordings are retained in private storage until you delete them. You can delete them together with the experimental measurements.</p>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div className="rounded-xl bg-slate-950/70 p-3"><p className="text-[10px] uppercase text-slate-500">Voice capture quality</p><p className="mt-1 text-xl font-semibold text-teal-200">{multimodalQuality.audio?.quality_score ?? '—'}%</p></div>
@@ -322,7 +332,7 @@ export const CheckInResearchPage: React.FC = () => {
         <p className="mt-3 text-[11px] leading-5 text-slate-500">Unavailable measurements are omitted, never replaced with zero. These experimental features must not be used to diagnose, screen for, or rule out a medical condition. They can be affected by recording conditions and should be interpreted only as exploratory changes in a person's own data.</p>
       </section>
       <div className="rounded-2xl border border-amber-500/20 bg-amber-500/5 p-4 flex flex-wrap items-center justify-between gap-3">
-        <div><p className="text-sm font-semibold text-white">Voice and video measurements</p><p className="mt-1 text-xs text-slate-400">Delete the saved experimental features for this check-in. Raw recordings are not retained by this workflow.</p></div>
+        <div><p className="text-sm font-semibold text-white">Voice and video measurements</p><p className="mt-1 text-xs text-slate-400">Delete the original voice/video recordings and their experimental features for this check-in. Deletion removes both stored files and derived measurements.</p></div>
         <button type="button" disabled={deletingMedia || !result.modalities_present.some(item => item === 'acoustic' || item === 'facial_visual')} onClick={async () => {
           setDeletingMedia(true);
           try {
@@ -337,7 +347,7 @@ export const CheckInResearchPage: React.FC = () => {
             } : current);
           } catch { setError('NUVYRA could not delete these measurements right now. Please try again.'); }
           finally { setDeletingMedia(false); }
-        }} className="rounded-xl border border-amber-400/40 px-4 py-2 text-xs font-semibold text-amber-200 disabled:opacity-40">{deletingMedia ? 'Deleting…' : 'Delete voice/video measurements'}</button>
+        }} className="rounded-xl border border-amber-400/40 px-4 py-2 text-xs font-semibold text-amber-200 disabled:opacity-40">{deletingMedia ? 'Deleting…' : 'Delete recordings and measurements'}</button>
       </div>
       <div className="rounded-3xl border border-slate-800 bg-[#111827] p-5 sm:p-7"><h3 className="font-semibold">What to keep in mind</h3><ul className="mt-3 space-y-2 text-sm leading-6 text-slate-400">{(result.limitations || []).map(item => <li key={item}>• {item}</li>)}</ul></div>
       <div className="grid sm:grid-cols-2 gap-3"><button type="button" onClick={() => navigate('/trends')} className="rounded-2xl bg-teal-400 py-3 font-semibold text-slate-950">View my trends</button><button type="button" onClick={() => navigate('/dashboard')} className="rounded-2xl border border-slate-700 py-3 font-semibold text-slate-200">Back to home</button></div>
