@@ -215,7 +215,9 @@ def multimodal_history(
     items = []
     for feature, check_in_date in rows:
         properties = feature.extra_properties or {}
-        if properties.get("extractor_version") != "multimodal-v1" or float(properties.get("capture_quality_score", 0)) < QUALITY_THRESHOLD:
+        if (properties.get("extractor_version") != "multimodal-v1"
+                or float(properties.get("capture_quality_score", 0)) < QUALITY_THRESHOLD
+                or float(properties.get("report_confidence", 0)) < 50.0):
             continue
         items.append({
             "check_in_id": str(feature.check_in_id), "date": check_in_date.isoformat(),
