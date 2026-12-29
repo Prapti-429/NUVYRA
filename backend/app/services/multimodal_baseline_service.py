@@ -48,6 +48,8 @@ def persist_multimodal_features(
                 check_in_id=check_in_id, feature_name=name, feature_category=category,
                 feature_value=value, source_modality=modality, extracted_at=extracted_at,
                 extra_properties={"capture_quality_score": quality, "quality_threshold": QUALITY_THRESHOLD,
+                                  "report_confidence": float(claims.get("report_confidence", 0)),
+                                  "report_confidence_threshold": 50.0,
                                   "baseline_n": len(prior), "robust_baseline_deviation": deviation,
                                   "research_only": True, "extractor_version": "multimodal-v1"}
             ))
